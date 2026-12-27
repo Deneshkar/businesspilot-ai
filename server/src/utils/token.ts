@@ -12,7 +12,7 @@ export const generateAccessToken = (userId: string) => {
   return jwt.sign(
     { sub: userId, type: 'access' },
     accessSecret,
-    { expiresIn: '15m' }
+    { expiresIn: '30m' }
   )
 }
 

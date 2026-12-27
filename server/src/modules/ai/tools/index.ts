@@ -16,7 +16,7 @@ const orderArgsSchema = z.object({
 }).strict()
 
 const stockAdjustmentArgsSchema = z.object({
-  productId: z.string().regex(/^[a-f\d]{24}$/i),
+  productName: z.string().trim().min(1).max(150),
   adjustment: z.number().int().min(-100000).max(100000).refine(
     (value) => value !== 0,
     'Adjustment cannot be zero'
@@ -90,20 +90,20 @@ const businessTools = [
     function: {
       name: 'request_stock_adjustment',
       description:
-        'Create a pending approval request to increase or decrease stock for an existing product. This does not change stock.',
+        'Create a pending approval request to increase or decrease stock. Identify the product using its exact product name from inventory results. The backend will find the product automatically. This tool does not change stock.',
       parameters: {
         type: 'object',
         properties: {
-          productId: {
+          productName: {
             type: 'string',
-            description: 'The exact MongoDB product ID.',
+            description: 'Exact product name as returned by the inventory tools.',
           },
           adjustment: {
             type: 'integer',
-            description: 'Positive to increase stock, negative to decrease stock. Must not be zero.',
+            description: 'Positive to increase stock, negative to decrease stock.',
           },
         },
-        required: ['productId', 'adjustment'],
+        required: ['productName', 'adjustment'],
         additionalProperties: false,
       },
     },
@@ -233,19 +233,26 @@ export const executeBusinessTool = async (
     const args = stockAdjustmentArgsSchema.parse(parsedArguments)
 
     const product = await Product.findOne({
-      _id: args.productId,
       businessId,
       isActive: true,
-    }).select('name sku quantity')
+      name: {
+        $regex: `^${escapeRegex(args.productName)}$`,
+        $options: 'i',
+      },
+    }).select('name sku quantity lowStockThreshold')
 
     if (!product) {
-      throw new Error('Product not found in this business')
+      throw new Error(
+        `Product "${args.productName}" was not found in your inventory.`
+      )
     }
 
     const newQuantity = product.quantity + args.adjustment
 
     if (newQuantity < 0) {
-      throw new Error('This adjustment would make the product stock negative')
+      throw new Error(
+        'This adjustment would make the product stock negative.'
+      )
     }
 
     const risk =
@@ -270,12 +277,15 @@ export const executeBusinessTool = async (
 
     return {
       success: true,
-      message: 'Stock adjustment approval request created. Stock has not been changed.',
+      message: 'Approval request created successfully. Stock has not been changed.',
       approvalId: String(approval._id),
-      productName: product.name,
-      currentQuantity: product.quantity,
-      proposedQuantity: newQuantity,
-      adjustment: args.adjustment,
+      product: {
+        name: product.name,
+        sku: product.sku,
+        currentQuantity: product.quantity,
+        proposedQuantity: newQuantity,
+        adjustment: args.adjustment,
+      },
       status: approval.status,
     }
   }

@@ -1,13 +1,40 @@
 
-import { Menu, Bell, Search } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Menu,
+  Bell,
+  Search,
+  ChevronDown,
+  UserRound,
+  Settings,
+  LogOut,
+} from 'lucide-react'
+
+import { useAuth } from '../../context/AuthContext'
 
 interface HeaderProps {
   onMenuClick: () => void
 }
 
 function Header({ onMenuClick }: HeaderProps) {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const [profileOpen, setProfileOpen] = useState(false)
+
+  const handleLogout = () => {
+    logout()
+    setProfileOpen(false)
+    navigate('/login', { replace: true })
+  }
+
+  const userInitial = user?.name?.charAt(0).toUpperCase() || 'U'
+
   return (
     <header className="flex h-20 items-center justify-between border-b border-slate-800 bg-slate-950 px-4 sm:px-6 lg:px-8">
+
+      {/* Left Section */}
       <div className="flex items-center gap-4">
         <button
           onClick={onMenuClick}
@@ -21,13 +48,16 @@ function Header({ onMenuClick }: HeaderProps) {
           <h2 className="text-lg font-semibold text-white">
             Business Workspace
           </h2>
+
           <p className="hidden text-xs text-slate-400 sm:block">
             Manage your business operations
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      {/* Right Section */}
+      <div className="flex items-center gap-3 sm:gap-4">
+
         <button
           className="hidden rounded-lg border border-slate-700 p-2 text-slate-400 hover:bg-slate-800 sm:block"
           aria-label="Search"
@@ -43,15 +73,84 @@ function Header({ onMenuClick }: HeaderProps) {
           <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-violet-500" />
         </button>
 
-        <div className="flex items-center gap-3 border-l border-slate-800 pl-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 font-semibold text-white">
-            D
-          </div>
+        {/* Profile Dropdown */}
+        <div className="relative border-l border-slate-800 pl-3 sm:pl-4">
 
-          <div className="hidden sm:block">
-            <p className="text-sm font-medium text-white">Administrator</p>
-            <p className="text-xs text-slate-400">Business Owner</p>
-          </div>
+          <button
+            onClick={() => setProfileOpen((previous) => !previous)}
+            className="flex items-center gap-2 rounded-lg p-1.5 transition hover:bg-slate-800 sm:gap-3"
+            aria-label="Open profile menu"
+            aria-expanded={profileOpen}
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-600 font-semibold text-white">
+              {userInitial}
+            </div>
+
+            <div className="hidden text-left sm:block">
+              <p className="text-sm font-medium text-white">
+                {user?.name || 'Administrator'}
+              </p>
+              <p className="text-xs text-slate-400">
+                Business Owner
+              </p>
+            </div>
+
+            <ChevronDown
+              size={16}
+              className={`hidden text-slate-400 transition sm:block ${
+                profileOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {/* Dropdown Menu */}
+          {profileOpen && (
+            <div className="absolute right-0 top-full z-50 mt-3 w-60 overflow-hidden rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
+
+              <div className="border-b border-slate-800 px-4 py-3">
+                <p className="text-sm font-semibold text-white">
+                  {user?.name || 'Administrator'}
+                </p>
+
+                <p className="mt-1 truncate text-xs text-slate-400">
+                  {user?.email || 'Business account'}
+                </p>
+              </div>
+
+              <div className="p-2">
+
+                <button
+                  onClick={() => setProfileOpen(false)}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                >
+                  <UserRound size={17} />
+                  My Profile
+                </button>
+
+                <button
+                  onClick={() => {
+                    setProfileOpen(false)
+                    navigate('/settings')
+                  }}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                >
+                  <Settings size={17} />
+                  Settings
+                </button>
+
+                <div className="my-2 border-t border-slate-800" />
+
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+                >
+                  <LogOut size={17} />
+                  Log out
+                </button>
+
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

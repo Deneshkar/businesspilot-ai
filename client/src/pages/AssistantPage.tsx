@@ -1,5 +1,8 @@
 
 import { useState, type FormEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
 import {
   Bot,
   Send,
@@ -13,6 +16,7 @@ import {
   MessageSquare,
   User,
   AlertCircle,
+  CheckCircle2,
 } from 'lucide-react'
 
 import { sendAIMessage } from '../services/aiService'
@@ -50,6 +54,118 @@ const suggestions = [
   },
 ]
 
+const MarkdownContent = ({ content }: { content: string }) => (
+  <div className="min-w-0 space-y-3 break-words text-sm leading-7 text-slate-200">
+
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        h1: ({ children }) => (
+          <h1 className="mt-4 text-xl font-bold text-white">
+            {children}
+          </h1>
+        ),
+
+        h2: ({ children }) => (
+          <h2 className="mt-4 text-lg font-bold text-white">
+            {children}
+          </h2>
+        ),
+
+        h3: ({ children }) => (
+          <h3 className="mt-3 text-base font-semibold text-white">
+            {children}
+          </h3>
+        ),
+
+        p: ({ children }) => (
+          <p className="leading-7 text-slate-300">
+            {children}
+          </p>
+        ),
+
+        strong: ({ children }) => (
+          <strong className="font-semibold text-white">
+            {children}
+          </strong>
+        ),
+
+        ul: ({ children }) => (
+          <ul className="ml-5 list-disc space-y-2 text-slate-300">
+            {children}
+          </ul>
+        ),
+
+        ol: ({ children }) => (
+          <ol className="ml-5 list-decimal space-y-2 text-slate-300">
+            {children}
+          </ol>
+        ),
+
+        li: ({ children }) => (
+          <li className="pl-1">{children}</li>
+        ),
+
+        blockquote: ({ children }) => (
+          <blockquote className="border-l-2 border-violet-500 bg-violet-500/5 py-2 pl-4 text-slate-300">
+            {children}
+          </blockquote>
+        ),
+
+        table: ({ children }) => (
+          <div className="my-4 w-full overflow-x-auto rounded-xl border border-slate-700">
+            <table className="w-full min-w-[480px] border-collapse text-left text-sm">
+              {children}
+            </table>
+          </div>
+        ),
+
+        thead: ({ children }) => (
+          <thead className="bg-slate-800 text-slate-200">
+            {children}
+          </thead>
+        ),
+
+        tbody: ({ children }) => (
+          <tbody className="divide-y divide-slate-800">
+            {children}
+          </tbody>
+        ),
+
+        tr: ({ children }) => (
+          <tr className="transition hover:bg-slate-800/50">
+            {children}
+          </tr>
+        ),
+
+        th: ({ children }) => (
+          <th className="whitespace-nowrap px-4 py-3 font-semibold">
+            {children}
+          </th>
+        ),
+
+        td: ({ children }) => (
+          <td className="px-4 py-3 text-slate-300">
+            {children}
+          </td>
+        ),
+
+        code: ({ children }) => (
+          <code className="rounded-md bg-slate-800 px-1.5 py-1 text-violet-300">
+            {children}
+          </code>
+        ),
+
+        hr: () => (
+          <hr className="border-slate-700" />
+        ),
+      }}
+    >
+      {content}
+    </ReactMarkdown>
+  </div>
+)
+
 function AssistantPage() {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -84,9 +200,13 @@ function AssistantPage() {
       }
 
       setMessages((previous) => [...previous, assistantMessage])
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiError = err as {
+        response?: { data?: { message?: string } }
+      }
+
       setError(
-        err.response?.data?.message ||
+        apiError.response?.data?.message ||
         'Unable to contact BusinessPilot AI. Please try again.'
       )
     } finally {
@@ -120,7 +240,6 @@ function AssistantPage() {
             <h1 className="text-2xl font-bold text-white sm:text-3xl">
               AI Assistant
             </h1>
-
             <p className="mt-1 text-sm text-slate-400">
               Your intelligent business operations assistant.
             </p>
@@ -145,7 +264,6 @@ function AssistantPage() {
           <p className="text-sm font-medium text-emerald-300">
             AI assistant connected
           </p>
-
           <p className="mt-1 text-xs text-slate-400">
             BusinessPilot AI is ready to process your business questions.
           </p>
@@ -166,24 +284,24 @@ function AssistantPage() {
               <h2 className="text-sm font-semibold text-white">
                 BusinessPilot AI
               </h2>
-
               <p className="text-xs text-slate-500">
                 Powered by Groq
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <ShieldCheck size={16} />
-            Secure workspace
+          <div className="flex items-center gap-2 text-xs text-emerald-400">
+            <CheckCircle2 size={16} />
+            Connected
           </div>
         </div>
 
         {/* Messages */}
-        <div className="flex min-h-[400px] flex-1 flex-col gap-5 overflow-y-auto p-5">
+        <div className="flex min-h-[400px] flex-1 flex-col gap-6 overflow-y-auto p-5">
 
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+
               <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-900/30">
                 <Bot size={34} className="text-white" />
               </div>
@@ -214,7 +332,6 @@ function AssistantPage() {
                         <p className="text-sm font-semibold text-white group-hover:text-violet-300">
                           {suggestion.title}
                         </p>
-
                         <p className="mt-1 text-xs leading-5 text-slate-400">
                           {suggestion.description}
                         </p>
@@ -241,15 +358,19 @@ function AssistantPage() {
                 )}
 
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                  className={`min-w-0 max-w-[90%] overflow-hidden rounded-2xl px-4 py-3 sm:max-w-[85%] ${
                     chatMessage.role === 'user'
                       ? 'bg-violet-600 text-white'
-                      : 'border border-slate-800 bg-slate-900 text-slate-200'
+                      : 'border border-slate-800 bg-slate-900'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap text-sm leading-6">
-                    {chatMessage.content}
-                  </p>
+                  {chatMessage.role === 'user' ? (
+                    <p className="whitespace-pre-wrap text-sm leading-6">
+                      {chatMessage.content}
+                    </p>
+                  ) : (
+                    <MarkdownContent content={chatMessage.content} />
+                  )}
                 </div>
 
                 {chatMessage.role === 'user' && (
@@ -261,20 +382,25 @@ function AssistantPage() {
             ))
           )}
 
+          {/* Loading */}
           {loading && (
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600/15">
                 <Bot size={19} className="text-violet-400" />
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
-                <p className="animate-pulse text-sm text-slate-400">
+              <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
+                <span className="h-2 w-2 animate-bounce rounded-full bg-violet-400" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-violet-400 [animation-delay:150ms]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-violet-400 [animation-delay:300ms]" />
+                <span className="ml-2 text-sm text-slate-400">
                   BusinessPilot AI is thinking...
-                </p>
+                </span>
               </div>
             </div>
           )}
 
+          {/* Error */}
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
               <AlertCircle size={18} className="shrink-0" />

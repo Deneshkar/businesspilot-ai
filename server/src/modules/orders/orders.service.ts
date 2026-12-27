@@ -105,17 +105,88 @@ export const updateOrderStatus = async (
   orderId: string,
   status: string
 ) => {
-  return Order.findOneAndUpdate(
-    {
-      _id: orderId,
-      businessId,
-    },
-    {
-      $set: { status },
-    },
-    {
-      new: true,
-      runValidators: true,
-    }
-  )
+  // Normal status updates (confirm, complete, etc.)
+  if (status !== 'cancelled') {
+    return Order.findOneAndUpdate(
+      {
+        _id: orderId,
+        businessId,
+      },
+      {
+        $set: { status },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    )
+  }
+
+  // Cancellation: restore inventory and update order atomically.
+  const session = await mongoose.startSession()
+
+  try {
+    let cancelledOrder: unknown = null
+
+    await session.withTransaction(async () => {
+      const order = await Order.findOne({
+        _id: orderId,
+        businessId,
+        status: { $in: ['pending', 'confirmed'] },
+      }).session(session)
+
+      if (!order) {
+        throw new Error(
+          'Order not found, already cancelled, or cannot be cancelled.'
+        )
+      }
+
+      // Restore every ordered product's quantity.
+      for (const item of order.items) {
+        const stockUpdate = await Product.updateOne(
+          {
+            _id: item.productId,
+            businessId,
+          },
+          {
+            $inc: { quantity: item.quantity },
+          },
+          { session }
+        )
+
+        if (stockUpdate.modifiedCount !== 1) {
+          throw new Error(
+            `Could not restore stock for product: ${item.productName}`
+          )
+        }
+      }
+
+      // Update the order only after stock restoration succeeds.
+      const updatedOrder = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          businessId,
+          status: order.status,
+        },
+        {
+          $set: { status: 'cancelled' },
+        },
+        {
+          new: true,
+          runValidators: true,
+          session,
+        }
+      )
+
+      if (!updatedOrder) {
+        throw new Error('Order cancellation failed.')
+      }
+
+      cancelledOrder = updatedOrder
+    })
+
+    return cancelledOrder
+  } finally {
+    await session.endSession()
+  }
 }

@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ShieldCheck,
   Clock,
@@ -7,76 +7,87 @@ import {
   XCircle,
   ShoppingCart,
   Package,
-  Mail,
   Search,
   AlertTriangle,
   Eye,
   FileCheck,
+  RefreshCw,
 } from 'lucide-react'
 
-type ApprovalStatus = 'pending' | 'approved' | 'rejected'
-
-type Approval = {
-  id: number
-  title: string
-  description: string
-  type: string
-  requestedBy: string
-  date: string
-  risk: 'Low' | 'Medium' | 'High'
-  status: ApprovalStatus
-}
-
-const initialApprovals: Approval[] = [
-  {
-    id: 1,
-    title: 'Purchase Order Request',
-    description: 'Purchase 10 Samsung Galaxy A55 devices from supplier.',
-    type: 'Purchasing',
-    requestedBy: 'AI Assistant',
-    date: 'Today',
-    risk: 'High',
-    status: 'pending',
-  },
-  {
-    id: 2,
-    title: 'Inventory Adjustment',
-    description: 'Increase Kingston 256GB SSD stock by 15 units.',
-    type: 'Inventory',
-    requestedBy: 'AI Assistant',
-    date: 'Today',
-    risk: 'Medium',
-    status: 'pending',
-  },
-  {
-    id: 3,
-    title: 'Customer Notification',
-    description: 'Send an order-ready notification to a customer.',
-    type: 'Communication',
-    requestedBy: 'AI Assistant',
-    date: 'Yesterday',
-    risk: 'Low',
-    status: 'pending',
-  },
-]
+import {
+  getApprovals,
+  approveRequest,
+  rejectRequest,
+  type Approval,
+  type ApprovalStatus,
+} from '../services/approvalService'
 
 type ApprovalFilter = 'all' | ApprovalStatus
 
+const formatDate = (date: string) =>
+  new Date(date).toLocaleString('en-LK', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+
+const statusStyles: Record<ApprovalStatus, string> = {
+  pending: 'bg-amber-500/10 text-amber-400',
+  approved: 'bg-blue-500/10 text-blue-400',
+  processing: 'bg-violet-500/10 text-violet-400',
+  executed: 'bg-emerald-500/10 text-emerald-400',
+  rejected: 'bg-red-500/10 text-red-400',
+  failed: 'bg-red-500/10 text-red-400',
+  expired: 'bg-slate-700 text-slate-300',
+}
+
+const riskStyles = {
+  low: 'bg-emerald-500/10 text-emerald-400',
+  medium: 'bg-amber-500/10 text-amber-400',
+  high: 'bg-red-500/10 text-red-400',
+}
+
 function ApprovalsPage() {
-  const [approvals, setApprovals] = useState(initialApprovals)
+  const [approvals, setApprovals] = useState<Approval[]>([])
   const [filter, setFilter] = useState<ApprovalFilter>('all')
   const [search, setSearch] = useState('')
   const [selectedApproval, setSelectedApproval] =
     useState<Approval | null>(null)
 
+  const [loading, setLoading] = useState(true)
+  const [processing, setProcessing] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const loadApprovals = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError('')
+
+      const data = await getApprovals()
+      setApprovals(data)
+    } catch (err) {
+      console.error('Approval loading error:', err)
+      setError('Unable to load approval requests. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadApprovals()
+  }, [loadApprovals])
+
   const filteredApprovals = useMemo(() => {
+    const query = search.toLowerCase()
+
     return approvals.filter((approval) => {
       const matchesFilter =
         filter === 'all' || approval.status === filter
 
       const matchesSearch =
-        approval.title.toLowerCase().includes(search.toLowerCase()) ||
-        approval.description.toLowerCase().includes(search.toLowerCase())
+        approval.title.toLowerCase().includes(query) ||
+        approval.description.toLowerCase().includes(query) ||
+        approval.type.toLowerCase().includes(query)
 
       return matchesFilter && matchesSearch
     })
@@ -87,44 +98,80 @@ function ApprovalsPage() {
   ).length
 
   const approvedCount = approvals.filter(
-    (item) => item.status === 'approved'
+    (item) =>
+      item.status === 'approved' ||
+      item.status === 'processing' ||
+      item.status === 'executed'
   ).length
 
   const rejectedCount = approvals.filter(
-    (item) => item.status === 'rejected'
+    (item) =>
+      item.status === 'rejected' ||
+      item.status === 'failed' ||
+      item.status === 'expired'
   ).length
 
-  const updateApproval = (
-    id: number,
-    status: ApprovalStatus
+  const handleDecision = async (
+    approval: Approval,
+    decision: 'approve' | 'reject'
   ) => {
-    setApprovals((previous) =>
-      previous.map((approval) =>
-        approval.id === id
-          ? { ...approval, status }
-          : approval
+    try {
+      setProcessing(true)
+      setError('')
+      setSuccess('')
+
+      const updated =
+        decision === 'approve'
+          ? await approveRequest(approval._id)
+          : await rejectRequest(approval._id)
+
+      setApprovals((previous) =>
+        previous.map((item) =>
+          item._id === updated._id ? updated : item
+        )
       )
-    )
 
-    setSelectedApproval(null)
-  }
+      setSelectedApproval(updated)
 
-  const getRiskStyle = (risk: Approval['risk']) => {
-    switch (risk) {
-      case 'High':
-        return 'bg-red-500/10 text-red-400'
-      case 'Medium':
-        return 'bg-amber-500/10 text-amber-400'
-      default:
-        return 'bg-emerald-500/10 text-emerald-400'
+      setSuccess(
+        decision === 'approve'
+          ? 'Approval processed successfully.'
+          : 'Approval request rejected.'
+      )
+
+      // Refresh populated data and current server status.
+      await loadApprovals()
+    } catch (err: unknown) {
+      console.error('Approval decision error:', err)
+
+      const message =
+        typeof err === 'object' &&
+        err !== null &&
+        'response' in err
+          ? (
+              err as {
+                response?: {
+                  data?: { message?: string }
+                }
+              }
+            ).response?.data?.message
+          : undefined
+
+      setError(message || 'Unable to process this approval request.')
+    } finally {
+      setProcessing(false)
     }
   }
 
-  const getTypeIcon = (type: string) => {
-    if (type === 'Purchasing') return ShoppingCart
-    if (type === 'Inventory') return Package
-    return Mail
-  }
+  const getTypeIcon = (type: Approval['type']) =>
+    type === 'inventory_stock_adjustment'
+      ? Package
+      : ShoppingCart
+
+  const getTypeLabel = (type: Approval['type']) =>
+    type === 'inventory_stock_adjustment'
+      ? 'Inventory'
+      : 'Order Management'
 
   return (
     <div className="space-y-7">
@@ -145,24 +192,27 @@ function ApprovalsPage() {
           <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5">
             <ShieldCheck size={18} className="text-emerald-400" />
             <span className="text-sm text-emerald-300">
-              Human oversight enabled
+              Backend approval enforcement enabled
             </span>
           </div>
         </div>
       </section>
 
-      {/* Demo Notice */}
-      <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
-        <p className="text-sm text-blue-300">
-          Demonstration requests: These approval records are temporary
-          frontend examples. Real approval workflows will be enforced
-          by the backend.
-        </p>
-      </div>
+      {/* Feedback */}
+      {error && (
+        <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-4">
+          <p className="text-sm text-red-400">{error}</p>
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-4">
+          <p className="text-sm text-emerald-400">{success}</p>
+        </div>
+      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-
         {[
           {
             title: 'Pending Approvals',
@@ -172,14 +222,14 @@ function ApprovalsPage() {
             bg: 'bg-amber-500/10',
           },
           {
-            title: 'Approved',
+            title: 'Approved / Executed',
             value: approvedCount,
             icon: CheckCircle2,
             color: 'text-emerald-400',
             bg: 'bg-emerald-500/10',
           },
           {
-            title: 'Rejected',
+            title: 'Rejected / Failed / Expired',
             value: rejectedCount,
             icon: XCircle,
             color: 'text-red-400',
@@ -209,26 +259,37 @@ function ApprovalsPage() {
             </div>
           )
         })}
-
       </section>
 
       {/* Approval Requests */}
       <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
 
         <div className="flex flex-col gap-4 border-b border-slate-800 p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-white">
+                Approval Requests
+              </h2>
 
-          <div>
-            <h2 className="text-lg font-semibold text-white">
-              Approval Requests
-            </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Review actual business operation requests.
+              </p>
+            </div>
 
-            <p className="mt-1 text-sm text-slate-400">
-              Review AI-proposed business operations.
-            </p>
+            <button
+              onClick={() => void loadApprovals()}
+              disabled={loading}
+              title="Refresh approval requests"
+              className="rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={18}
+                className={loading ? 'animate-spin' : ''}
+              />
+            </button>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-
             <div className="relative flex-1">
               <Search
                 size={18}
@@ -253,25 +314,36 @@ function ApprovalsPage() {
               <option value="all">All Requests</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
+              <option value="processing">Processing</option>
+              <option value="executed">Executed</option>
               <option value="rejected">Rejected</option>
+              <option value="failed">Failed</option>
+              <option value="expired">Expired</option>
             </select>
-
           </div>
         </div>
 
         <div className="divide-y divide-slate-800">
 
-          {filteredApprovals.map((approval) => {
+          {loading ? (
+            <div className="py-14 text-center">
+              <RefreshCw
+                size={28}
+                className="mx-auto animate-spin text-violet-400"
+              />
+              <p className="mt-3 text-sm text-slate-400">
+                Loading approval requests...
+              </p>
+            </div>
+          ) : filteredApprovals.map((approval) => {
             const Icon = getTypeIcon(approval.type)
 
             return (
               <div
-                key={approval.id}
+                key={approval._id}
                 className="flex flex-col gap-4 p-5 transition hover:bg-slate-900/50 lg:flex-row lg:items-center lg:justify-between"
               >
-
                 <div className="flex items-start gap-4">
-
                   <div className="rounded-xl bg-violet-500/10 p-3">
                     <Icon size={22} className="text-violet-400" />
                   </div>
@@ -286,52 +358,47 @@ function ApprovalsPage() {
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                      <span>{approval.type}</span>
+                      <span>{getTypeLabel(approval.type)}</span>
                       <span>•</span>
-                      <span>{approval.requestedBy}</span>
+                      <span>
+                        {approval.requestedBy?.name ?? 'Unknown requester'}
+                      </span>
                       <span>•</span>
-                      <span>{approval.date}</span>
+                      <span>{formatDate(approval.createdAt)}</span>
                     </div>
                   </div>
-
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${getRiskStyle(approval.risk)}`}
+                    className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${riskStyles[approval.risk]}`}
                   >
                     {approval.risk} risk
                   </span>
 
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${
-                      approval.status === 'pending'
-                        ? 'bg-amber-500/10 text-amber-400'
-                        : approval.status === 'approved'
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-red-500/10 text-red-400'
-                    }`}
+                    className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${statusStyles[approval.status]}`}
                   >
-                    {approval.status.charAt(0).toUpperCase() +
-                      approval.status.slice(1)}
+                    {approval.status}
                   </span>
 
                   <button
-                    onClick={() => setSelectedApproval(approval)}
+                    onClick={() => {
+                      setSelectedApproval(approval)
+                      setError('')
+                      setSuccess('')
+                    }}
                     className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800"
                   >
                     <Eye size={16} />
                     Review
                   </button>
-
                 </div>
-
               </div>
             )
           })}
 
-          {filteredApprovals.length === 0 && (
+          {!loading && filteredApprovals.length === 0 && (
             <div className="py-14 text-center">
               <FileCheck
                 size={32}
@@ -347,15 +414,13 @@ function ApprovalsPage() {
               </p>
             </div>
           )}
-
         </div>
       </section>
 
       {/* Review Modal */}
       {selectedApproval && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
-
-          <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <div className="my-auto w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-6 shadow-2xl">
 
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
@@ -371,7 +436,6 @@ function ApprovalsPage() {
             </div>
 
             <div className="mt-6 space-y-4">
-
               <div>
                 <p className="text-xs text-slate-500">Action</p>
                 <p className="mt-1 font-semibold text-white">
@@ -386,11 +450,11 @@ function ApprovalsPage() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs text-slate-500">Risk level</p>
                   <span
-                    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs ${getRiskStyle(selectedApproval.risk)}`}
+                    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs capitalize ${riskStyles[selectedApproval.risk]}`}
                   >
                     {selectedApproval.risk}
                   </span>
@@ -399,12 +463,36 @@ function ApprovalsPage() {
                 <div>
                   <p className="text-xs text-slate-500">Requested by</p>
                   <p className="mt-2 text-sm text-white">
-                    {selectedApproval.requestedBy}
+                    {selectedApproval.requestedBy?.name ?? 'Unknown'}
                   </p>
                 </div>
               </div>
 
-              {selectedApproval.risk === 'High' && (
+              <div>
+                <p className="text-xs text-slate-500">Request ID</p>
+                <p className="mt-1 break-all text-xs text-slate-400">
+                  {selectedApproval._id}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs text-slate-500">Expires</p>
+                <p className="mt-1 text-sm text-slate-300">
+                  {formatDate(selectedApproval.expiresAt)}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-slate-900 p-3">
+                <p className="text-xs font-medium text-slate-400">
+                  Proposed operation
+                </p>
+
+                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-xs text-slate-300">
+                  {JSON.stringify(selectedApproval.payload, null, 2)}
+                </pre>
+              </div>
+
+              {selectedApproval.risk === 'high' && (
                 <div className="flex gap-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
                   <AlertTriangle
                     size={20}
@@ -418,42 +506,55 @@ function ApprovalsPage() {
                 </div>
               )}
 
+              {selectedApproval.executionResult && (
+                <div className="rounded-lg border border-slate-700 bg-slate-900 p-3">
+                  <p className="text-xs font-medium text-slate-400">
+                    Execution result
+                  </p>
+
+                  <p className="mt-2 text-sm text-slate-300">
+                    {selectedApproval.executionResult}
+                  </p>
+                </div>
+              )}
+
               {selectedApproval.status === 'pending' ? (
                 <div className="grid grid-cols-2 gap-3 pt-4">
-
                   <button
+                    disabled={processing}
                     onClick={() =>
-                      updateApproval(selectedApproval.id, 'rejected')
+                      void handleDecision(selectedApproval, 'reject')
                     }
-                    className="flex items-center justify-center gap-2 rounded-lg border border-red-500/30 px-4 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10"
+                    className="flex items-center justify-center gap-2 rounded-lg border border-red-500/30 px-4 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
                   >
                     <XCircle size={17} />
                     Reject
                   </button>
 
                   <button
+                    disabled={processing}
                     onClick={() =>
-                      updateApproval(selectedApproval.id, 'approved')
+                      void handleDecision(selectedApproval, 'approve')
                     }
-                    className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                    className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    <CheckCircle2 size={17} />
-                    Approve
+                    {processing ? (
+                      <RefreshCw size={17} className="animate-spin" />
+                    ) : (
+                      <CheckCircle2 size={17} />
+                    )}
+                    {processing ? 'Processing...' : 'Approve'}
                   </button>
-
                 </div>
               ) : (
                 <div className="rounded-lg bg-slate-900 p-3 text-center text-sm text-slate-300">
-                  This demonstration request has already been reviewed.
+                  This request has already been reviewed or processed.
                 </div>
               )}
-
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   )
 }

@@ -14,9 +14,10 @@ export const chat = async (
     const input = aiMessageSchema.parse(req.body)
 
     const response = await generateAIResponse(
-      input.message,
-      req.businessId!
-    )
+  input.message,
+  req.businessId!,
+  req.userId!
+)
 
     return res.status(200).json({
       success: true,

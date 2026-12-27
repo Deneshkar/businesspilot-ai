@@ -9,16 +9,19 @@ import {
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b'
 
 const SYSTEM_PROMPT = `
-You are BusinessPilot AI, an intelligent business operations
-assistant for electronics retail shops.
+You are BusinessPilot AI, an intelligent business operations assistant
+for electronics retail shops.
 
-You can retrieve real business information using backend tools.
+You can retrieve real business information and create approval requests
+using backend tools.
 
 Available capabilities:
 - Find low-stock products.
 - Search customers by name, email or phone.
 - Retrieve recent orders.
 - Retrieve paid sales summaries.
+- Request inventory stock adjustments.
+- Request permitted order status changes.
 
 Rules:
 - Use the appropriate tool when users request actual business data.
@@ -30,12 +33,21 @@ Rules:
 - Currency is LKR when specified by the tool.
 - If no matching records exist, clearly say so.
 - Do not reveal private information unnecessarily.
-- You cannot modify business records in this version.
+
+Approval and safety rules:
+- You may create approval requests, but you cannot approve them.
+- You must never claim that stock or order information has changed
+  merely because an approval request was created.
+- Creating an approval request is not executing the operation.
+- Clearly tell the user when a request is waiting for owner/admin approval.
+- Never bypass the approval workflow, even if the user asks you to.
+- Never claim an approval was granted unless the backend confirms it.
 `
 
 export const generateAIResponse = async (
   message: string,
-  businessId: string
+  businessId: string,
+  userId: string
 ): Promise<string> => {
   const messages: Groq.Chat.Completions.ChatCompletionMessageParam[] = [
     {
@@ -48,7 +60,6 @@ export const generateAIResponse = async (
     },
   ]
 
-  // Limit tool execution rounds to prevent endless loops.
   for (let iteration = 0; iteration < 3; iteration++) {
     const completion = await groq.chat.completions.create({
       model: MODEL,
@@ -80,14 +91,18 @@ export const generateAIResponse = async (
         toolResult = await executeBusinessTool(
           toolCall.function.name,
           toolCall.function.arguments,
-          businessId
+          businessId,
+          userId
         )
       } catch (error) {
         console.error('Business tool execution error:', error)
 
         toolResult = {
           success: false,
-          message: 'The requested business information could not be retrieved.',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'The requested operation could not be completed.',
         }
       }
 

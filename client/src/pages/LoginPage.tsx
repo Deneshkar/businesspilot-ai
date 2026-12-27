@@ -97,14 +97,14 @@ const LoginPage = () => {
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-400">
-          Don't have an account?{' '}
-          <Link
-            to="/register"
-            className="text-blue-400 hover:underline"
-          >
-            Create account
-          </Link>
-        </p>
+  Don't have an account?{' '}
+  <Link
+    to="/register"
+    className="relative z-10 cursor-pointer font-semibold text-blue-400 hover:text-blue-300 hover:underline"
+  >
+    Create account
+  </Link>
+</p>
       </div>
     </div>
   )

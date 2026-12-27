@@ -52,7 +52,7 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
 
             <div>
               <h1 className="text-lg font-bold text-white">
-                BusinessPilot
+                Shalora AI
               </h1>
               <p className="text-xs text-slate-400">AI Operations</p>
             </div>
@@ -104,7 +104,7 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
 
           <div className="mt-4 rounded-xl bg-slate-900 p-3">
             <p className="text-sm font-semibold text-white">
-              BusinessPilot AI
+              Shalora AI
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Your business, smarter.

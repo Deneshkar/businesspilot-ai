@@ -113,8 +113,8 @@ const MarkdownContent = ({ content }: { content: string }) => (
         ),
 
         table: ({ children }) => (
-          <div className="my-4 w-full overflow-x-auto rounded-xl border border-slate-700">
-            <table className="w-full min-w-[480px] border-collapse text-left text-sm">
+          <div className="my-4 w-full max-w-full overflow-hidden rounded-xl border border-slate-700">
+            <table className="w-full table-fixed border-collapse text-left text-xs sm:text-sm">
               {children}
             </table>
           </div>
@@ -139,13 +139,13 @@ const MarkdownContent = ({ content }: { content: string }) => (
         ),
 
         th: ({ children }) => (
-          <th className="whitespace-nowrap px-4 py-3 font-semibold">
+          <th className="break-words whitespace-normal px-2 py-3 font-semibold sm:px-3">
             {children}
           </th>
         ),
 
         td: ({ children }) => (
-          <td className="px-4 py-3 text-slate-300">
+          <td className="break-words whitespace-normal px-2 py-3 text-slate-300 sm:px-3">
             {children}
           </td>
         ),
@@ -207,7 +207,7 @@ function AssistantPage() {
 
       setError(
         apiError.response?.data?.message ||
-        'Unable to contact BusinessPilot AI. Please try again.'
+        'Unable to contact Shalora AI. Please try again.'
       )
     } finally {
       setLoading(false)
@@ -265,7 +265,7 @@ function AssistantPage() {
             AI assistant connected
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            BusinessPilot AI is ready to process your business questions.
+            Shalora AI is ready to process your business questions.
           </p>
         </div>
       </div>
@@ -282,7 +282,7 @@ function AssistantPage() {
 
             <div>
               <h2 className="text-sm font-semibold text-white">
-                BusinessPilot AI
+                Shalora AI
               </h2>
               <p className="text-xs text-slate-500">
                 Powered by Groq
@@ -394,7 +394,7 @@ function AssistantPage() {
                 <span className="h-2 w-2 animate-bounce rounded-full bg-violet-400 [animation-delay:150ms]" />
                 <span className="h-2 w-2 animate-bounce rounded-full bg-violet-400 [animation-delay:300ms]" />
                 <span className="ml-2 text-sm text-slate-400">
-                  BusinessPilot AI is thinking...
+                  Shalora AI is thinking...
                 </span>
               </div>
             </div>
@@ -424,7 +424,7 @@ function AssistantPage() {
                   void handleSend()
                 }
               }}
-              placeholder="Ask BusinessPilot AI anything about your business..."
+              placeholder="Ask Shalora AI anything about your business..."
               rows={2}
               disabled={loading}
               className="w-full resize-none bg-transparent text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-50"
@@ -448,7 +448,7 @@ function AssistantPage() {
           </form>
 
           <p className="mt-3 text-center text-xs text-slate-500">
-            BusinessPilot AI will verify business operations before reporting success.
+            Shalora AI will verify business operations before reporting success.
           </p>
         </div>
       </div>

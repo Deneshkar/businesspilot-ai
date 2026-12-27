@@ -30,7 +30,7 @@ function SettingsPage() {
       <div>
         <h1 className="text-3xl font-bold text-white">Settings</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Configure your BusinessPilot AI workspace.
+          Configure your Shalora AI workspace.
         </p>
       </div>
 

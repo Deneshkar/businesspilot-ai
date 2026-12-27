@@ -8,6 +8,7 @@ import type { BusinessRequest } from '../../middleware/business.middleware'
 import {
   createOrderSchema,
   updateOrderStatusSchema,
+  recordPaymentSchema,
 } from './orders.validation'
 
 import * as orderService from './orders.service'
@@ -127,6 +128,63 @@ export const updateStatus = async (
     return res.status(500).json({
       success: false,
       message: 'Unable to update order status',
+    })
+  }
+}
+
+export const recordPayment = async (
+  req: BusinessRequest,
+  res: Response
+) => {
+  try {
+    const orderId = String(req.params.id)
+
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order ID',
+      })
+    }
+
+    const input = recordPaymentSchema.parse(req.body)
+
+    const order = await orderService.recordOrderPayment(
+      req.businessId!,
+      orderId,
+      req.userId!,
+      input
+    )
+
+    return res.status(200).json({
+      success: true,
+      message: 'Payment recorded successfully',
+      data: order,
+    })
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        errors: error.issues,
+      })
+    }
+
+    if (error instanceof Error) {
+      if (
+        error.message.includes('Payment exceeds') ||
+        error.message.includes('Order not found')
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: error.message,
+        })
+      }
+    }
+
+    console.error('Record payment error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to record payment',
     })
   }
 }

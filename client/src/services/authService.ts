@@ -38,7 +38,7 @@ export const loginUser = async (data: LoginData) => {
   const { accessToken } = response.data.data
 
   sessionStorage.setItem(
-    'businesspilot_access_token',
+    'shalora_access_token',
     accessToken
   )
 
@@ -46,5 +46,5 @@ export const loginUser = async (data: LoginData) => {
 }
 
 export const logoutUser = () => {
-  sessionStorage.removeItem('businesspilot_access_token')
+  sessionStorage.removeItem('shalora_access_token')
 }

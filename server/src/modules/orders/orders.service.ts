@@ -190,3 +190,64 @@ export const updateOrderStatus = async (
     await session.endSession()
   }
 }
+
+export const recordOrderPayment = async (
+  businessId: string,
+  orderId: string,
+  userId: string,
+  input: {
+    amount: number
+    method: 'cash' | 'card' | 'bank_transfer'
+    reference?: string
+  }
+) => {
+  const session = await mongoose.startSession()
+
+  try {
+    let updatedOrder: unknown = null
+
+    await session.withTransaction(async () => {
+      const order = await Order.findOne({
+        _id: orderId,
+        businessId,
+        status: { $ne: 'cancelled' },
+        paymentStatus: { $ne: 'refunded' },
+      }).session(session)
+
+      if (!order) {
+        throw new Error('Order not found or not eligible for payment')
+      }
+
+      const remaining = order.totalAmount - order.amountPaid
+
+      if (input.amount > remaining) {
+        throw new Error(
+          `Payment exceeds remaining balance of ${remaining}`
+        )
+      }
+
+      order.payments.push({
+        amount: input.amount,
+        method: input.method,
+        reference: input.reference,
+        recordedBy: new mongoose.Types.ObjectId(userId),
+        paidAt: new Date(),
+      })
+
+      order.amountPaid += input.amount
+
+      order.paymentStatus =
+        order.amountPaid >= order.totalAmount
+          ? 'paid'
+          : 'partially_paid'
+
+      await order.save({ session })
+
+      updatedOrder = order
+    })
+
+    return updatedOrder
+  } finally {
+    await session.endSession()
+  }
+}

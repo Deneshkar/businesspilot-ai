@@ -22,3 +22,9 @@ export const updateOrderStatusSchema = z.object({
 })
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>
+
+export const recordPaymentSchema = z.object({
+  amount: z.number().positive(),
+  method: z.enum(['cash', 'card', 'bank_transfer']),
+  reference: z.string().trim().max(100).optional(),
+})

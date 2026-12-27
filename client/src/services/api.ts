@@ -11,7 +11,7 @@ const api = axios.create({
 
 // Attach the access token to authenticated requests.
 api.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem('businesspilot_access_token')
+  const token = sessionStorage.getItem('shalora_access_token')
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

@@ -1,10 +1,10 @@
-# BusinessPilot AI
+# Shalora AI
 
 Autonomous AI Business Operations Platform.
 
 ## Overview
 
-BusinessPilot AI is an AI-powered business operations
+Shalora AI is an AI-powered business operations
 assistant designed initially for electronics retail shops.
 
 It understands natural-language instructions, creates

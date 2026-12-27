@@ -13,12 +13,19 @@ import {
   Plus,
   ArrowRight,
   RefreshCw,
+  CheckCircle2,
+  XCircle,
+  Clock3,
 } from 'lucide-react'
 
 import {
   getDashboardData,
   type DashboardData,
 } from '../services/dashboardService'
+import {
+  getRecentAIActivities,
+  type AIActivity,
+} from '../services/aiActivityService'
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat('en-LK', {
@@ -41,10 +48,19 @@ const statusStyles: Record<string, string> = {
   cancelled: 'bg-red-500/10 text-red-400',
 }
 
+const activityStatusStyles = {
+  success: 'bg-emerald-500/10 text-emerald-400',
+  failed: 'bg-red-500/10 text-red-400',
+  pending: 'bg-amber-500/10 text-amber-400',
+}
+
 function DashboardPage() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [activities, setActivities] = useState<AIActivity[]>([])
+  const [activityLoading, setActivityLoading] = useState(true)
+  const [activityError, setActivityError] = useState('')
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -64,6 +80,25 @@ function DashboardPage() {
   useEffect(() => {
     void loadDashboard()
   }, [loadDashboard])
+
+  const loadActivities = useCallback(async () => {
+    try {
+      setActivityLoading(true)
+      setActivityError('')
+
+      const data = await getRecentAIActivities(5)
+      setActivities(data)
+    } catch (error) {
+      console.error('AI activity loading error:', error)
+      setActivityError('Unable to load AI activity.')
+    } finally {
+      setActivityLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadActivities()
+  }, [loadActivities])
 
   const summary = dashboard?.summary
 
@@ -238,38 +273,116 @@ function DashboardPage() {
 
             {/* AI Activity */}
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-5">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-violet-500/10 p-2">
-                  <Bot size={22} className="text-violet-400" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-violet-500/10 p-2">
+                    <Bot size={22} className="text-violet-400" />
+                  </div>
+
+                  <div>
+                    <h2 className="font-semibold text-white">AI Activity</h2>
+                    <p className="text-xs text-slate-400">
+                      Your business assistant
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <h2 className="font-semibold text-white">
-                    AI Activity
-                  </h2>
-
-                  <p className="text-xs text-slate-400">
-                    Your business assistant
-                  </p>
-                </div>
+                <button
+                  onClick={() => void loadActivities()}
+                  disabled={activityLoading}
+                  title="Refresh AI activity"
+                  className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white disabled:opacity-50"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={activityLoading ? 'animate-spin' : ''}
+                  />
+                </button>
               </div>
 
-              <div className="mt-6 rounded-lg border border-dashed border-slate-700 p-6 text-center">
-                <Clock size={28} className="mx-auto text-slate-500" />
+              <div className="mt-5 space-y-4">
+                {activityLoading ? (
+                  <div className="py-8 text-center text-sm text-slate-400">
+                    <RefreshCw size={22} className="mx-auto animate-spin text-violet-400" />
+                    <p className="mt-3">Loading AI activity...</p>
+                  </div>
+                ) : activityError ? (
+                  <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-4 text-center">
+                    <p className="text-sm text-red-400">{activityError}</p>
+                    <button
+                      onClick={() => void loadActivities()}
+                      className="mt-2 text-xs text-violet-400 hover:text-violet-300"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : activities.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-700 p-6 text-center">
+                    <Clock size={28} className="mx-auto text-slate-500" />
+                    <p className="mt-3 text-sm font-medium text-white">
+                      No AI activity yet
+                    </p>
+                    <p className="mt-2 text-xs text-slate-500">
+                      Ask Shalora AI to perform a business operation to see activity here.
+                    </p>
+                  </div>
+                ) : (
+                  activities.map((activity) => {
+                    const StatusIcon =
+                      activity.status === 'success'
+                        ? CheckCircle2
+                        : activity.status === 'failed'
+                          ? XCircle
+                          : Clock3
 
-                <p className="mt-3 text-sm font-medium text-white">
-                  Activity history not available
-                </p>
+                    return (
+                      <div
+                        key={activity._id}
+                        className="flex items-start gap-3 border-b border-slate-800 pb-4 last:border-0 last:pb-0"
+                      >
+                        <div className="mt-1 shrink-0">
+                          <StatusIcon
+                            size={18}
+                            className={
+                              activity.status === 'success'
+                                ? 'text-emerald-400'
+                                : activity.status === 'failed'
+                                  ? 'text-red-400'
+                                  : 'text-amber-400'
+                            }
+                          />
+                        </div>
 
-                <p className="mt-2 text-xs text-slate-500">
-                  AI operation history will appear here after we implement
-                  activity logging.
-                </p>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-medium text-white">
+                            {activity.action.replace(/_/g, ' ')}
+                          </p>
+
+                          <p className="mt-1 break-words text-xs leading-5 text-slate-400">
+                            {activity.description}
+                          </p>
+
+                          <p className="mt-2 text-xs text-slate-500">
+                            {new Date(activity.createdAt).toLocaleString('en-LK')}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-medium capitalize ${
+                            activityStatusStyles[activity.status]
+                          }`}
+                        >
+                          {activity.status}
+                        </span>
+                      </div>
+                    )
+                  })
+                )}
               </div>
 
               <Link
                 to="/assistant"
-                className="mt-5 flex items-center justify-center gap-2 text-sm font-medium text-violet-400 hover:text-violet-300"
+                className="mt-5 flex items-center justify-center gap-2 border-t border-slate-800 pt-4 text-sm font-medium text-violet-400 hover:text-violet-300"
               >
                 Open AI Assistant
                 <ArrowRight size={16} />

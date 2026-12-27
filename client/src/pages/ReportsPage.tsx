@@ -136,7 +136,7 @@ function ReportsPage() {
     const link = document.createElement('a')
 
     link.href = url
-    link.download = `businesspilot-report-${period}.csv`
+    link.download = `shalora-report-${period}.csv`
     document.body.appendChild(link)
     link.click()
     link.remove()

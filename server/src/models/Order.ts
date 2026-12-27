@@ -35,6 +35,36 @@ const orderItemSchema = new Schema(
   { _id: false }
 )
 
+const paymentSchema = new Schema(
+  {
+    amount: {
+      type: Number,
+      required: true,
+      min: 0.01,
+    },
+    method: {
+      type: String,
+      enum: ['cash', 'card', 'bank_transfer'],
+      required: true,
+    },
+    reference: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    recordedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    paidAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: true }
+)
+
 const orderSchema = new Schema(
   {
     businessId: {
@@ -63,6 +93,15 @@ const orderSchema = new Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    amountPaid: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    payments: {
+      type: [paymentSchema],
+      default: [],
     },
     status: {
       type: String,

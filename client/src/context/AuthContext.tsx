@@ -35,15 +35,15 @@ export const AuthProvider = ({
   children: ReactNode
 }) => {
   const [user, setUser] = useState<AuthUser | null>(() => {
-    const savedUser = sessionStorage.getItem('businesspilot_user')
+    const savedUser = sessionStorage.getItem('shalora_user')
 
     if (!savedUser) return null
 
     try {
       return JSON.parse(savedUser) as AuthUser
     } catch {
-      sessionStorage.removeItem('businesspilot_user')
-      sessionStorage.removeItem('businesspilot_access_token')
+      sessionStorage.removeItem('shalora_user')
+      sessionStorage.removeItem('shalora_access_token')
       return null
     }
   })
@@ -54,14 +54,14 @@ export const AuthProvider = ({
     setUser(result.user)
 
     sessionStorage.setItem(
-      'businesspilot_user',
+      'shalora_user',
       JSON.stringify(result.user)
     )
   }
 
   const logout = () => {
     logoutUser()
-    sessionStorage.removeItem('businesspilot_user')
+    sessionStorage.removeItem('shalora_user')
     setUser(null)
   }
 

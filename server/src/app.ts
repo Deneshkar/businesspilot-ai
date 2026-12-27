@@ -42,7 +42,7 @@ app.use('/api/v1/auth', authRoutes)
 app.get('/', (_req, res) => {
   res.json({
     success: true,
-    message: 'Welcome to BusinessPilot AI API',
+    message: 'Welcome to Shalora AI API',
   })
 })
 
@@ -50,7 +50,7 @@ app.get('/', (_req, res) => {
 app.get('/api/v1/health', (_req, res) => {
   res.status(200).json({
     success: true,
-    message: 'BusinessPilot AI backend is running',
+    message: 'Shalora AI backend is running',
     environment: process.env.NODE_ENV || 'development',
     timestamp: new Date().toISOString(),
   })

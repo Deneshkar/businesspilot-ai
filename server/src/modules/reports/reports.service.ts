@@ -32,14 +32,14 @@ export const getDashboardSummary = async (businessId: string) => {
       {
         $match: {
           businessId: new mongoose.Types.ObjectId(businessId),
-          paymentStatus: 'paid',
           status: { $ne: 'cancelled' },
+          amountPaid: { $gt: 0 },
         },
       },
       {
         $group: {
           _id: null,
-          totalRevenue: { $sum: '$totalAmount' },
+          totalRevenue: { $sum: '$amountPaid' },
         },
       },
     ]),
@@ -104,8 +104,8 @@ export const getAnalyticsReport = async (
       {
         $match: {
           businessId: businessObjectId,
-          paymentStatus: 'paid',
           status: { $ne: 'cancelled' },
+          amountPaid: { $gt: 0 },
           createdAt: { $gte: startDate, $lte: now },
         },
       },
@@ -115,7 +115,7 @@ export const getAnalyticsReport = async (
             year: { $year: '$createdAt' },
             month: { $month: '$createdAt' },
           },
-          revenue: { $sum: '$totalAmount' },
+          revenue: { $sum: '$amountPaid' },
         },
       },
     ]),
@@ -140,14 +140,14 @@ export const getAnalyticsReport = async (
       {
         $match: {
           businessId: businessObjectId,
-          paymentStatus: 'paid',
           status: { $ne: 'cancelled' },
+          amountPaid: { $gt: 0 },
         },
       },
       {
         $group: {
           _id: null,
-          totalRevenue: { $sum: '$totalAmount' },
+          totalRevenue: { $sum: '$amountPaid' },
           paidOrderCount: { $sum: 1 },
         },
       },

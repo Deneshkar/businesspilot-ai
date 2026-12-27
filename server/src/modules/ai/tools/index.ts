@@ -15,6 +15,11 @@ const orderArgsSchema = z.object({
   limit: z.number().int().min(1).max(20).default(10),
 }).strict()
 
+const inventoryArgsSchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  limit: z.number().int().min(1).max(100).default(50),
+}).strict()
+
 const stockAdjustmentArgsSchema = z.object({
   productName: z.string().trim().min(1).max(150),
   adjustment: z.number().int().min(-100000).max(100000).refine(
@@ -37,6 +42,29 @@ const businessTools = [
       parameters: {
         type: 'object',
         properties: {},
+        required: [],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'get_inventory_products',
+      description:
+        'Retrieve active inventory products for the authenticated business. Use this for requests to show all products, browse inventory, find products, or search by product name, SKU, category or brand.',
+      parameters: {
+        type: 'object',
+        properties: {
+          search: {
+            type: 'string',
+            description: 'Optional search term for product name, SKU, category or brand.',
+          },
+          limit: {
+            type: 'integer',
+            description: 'Maximum number of products to return, up to 100.',
+          },
+        },
         required: [],
         additionalProperties: false,
       },
@@ -169,6 +197,39 @@ export const executeBusinessTool = async (
     return { count: products.length, products }
   }
 
+  if (toolName === 'get_inventory_products') {
+    const args = inventoryArgsSchema.parse(parsedArguments)
+
+    const filter: Record<string, unknown> = {
+      businessId,
+      isActive: true,
+    }
+
+    if (args.search) {
+      const search = escapeRegex(args.search)
+
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { sku: { $regex: search, $options: 'i' } },
+        { category: { $regex: search, $options: 'i' } },
+        { brand: { $regex: search, $options: 'i' } },
+      ]
+    }
+
+    const products = await Product.find(filter)
+      .select(
+        'name sku category brand purchasePrice sellingPrice quantity lowStockThreshold description'
+      )
+      .sort({ name: 1 })
+      .limit(args.limit)
+      .lean()
+
+    return {
+      count: products.length,
+      products,
+    }
+  }
+
   if (toolName === 'search_customers') {
     const args = customerArgsSchema.parse(parsedArguments)
     const search = escapeRegex(args.search)
@@ -209,15 +270,32 @@ export const executeBusinessTool = async (
       {
         $match: {
           businessId: new mongoose.Types.ObjectId(businessId),
-          paymentStatus: 'paid',
           status: { $ne: 'cancelled' },
+          amountPaid: { $gt: 0 },
         },
       },
       {
         $group: {
           _id: null,
-          totalRevenue: { $sum: '$totalAmount' },
-          paidOrderCount: { $sum: 1 },
+          totalRevenue: { $sum: '$amountPaid' },
+          paidOrderCount: {
+            $sum: {
+              $cond: [
+                { $eq: ['$paymentStatus', 'paid'] },
+                1,
+                0,
+              ],
+            },
+          },
+          partiallyPaidOrderCount: {
+            $sum: {
+              $cond: [
+                { $eq: ['$paymentStatus', 'partially_paid'] },
+                1,
+                0,
+              ],
+            },
+          },
         },
       },
     ])
@@ -225,6 +303,8 @@ export const executeBusinessTool = async (
     return {
       totalRevenue: result[0]?.totalRevenue ?? 0,
       paidOrderCount: result[0]?.paidOrderCount ?? 0,
+      partiallyPaidOrderCount:
+        result[0]?.partiallyPaidOrderCount ?? 0,
       currency: 'LKR',
     }
   }

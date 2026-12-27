@@ -50,7 +50,7 @@ const RegisterPage = () => {
         </h1>
 
         <p className="mt-2 text-sm text-slate-400">
-          Start managing your business with BusinessPilot AI.
+          Start managing your business with Shalora AI.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">

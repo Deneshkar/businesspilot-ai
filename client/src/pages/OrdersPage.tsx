@@ -11,14 +11,19 @@ import {
   X,
   Plus,
   RefreshCw,
+  CreditCard,
+  Wallet,
+  History,
 } from 'lucide-react'
 
 import {
   getOrders,
   createOrder,
   updateOrderStatus,
+  recordOrderPayment,
   type Order,
   type OrderStatus,
+  type PaymentMethod,
 } from '../services/orderService'
 
 import { getCustomers, type Customer } from '../services/customerService'
@@ -45,6 +50,13 @@ function OrdersPage() {
   const [productId, setProductId] = useState('')
   const [quantity, setQuantity] = useState(1)
   const [notes, setNotes] = useState('')
+
+  // Payment form state
+  const [showPaymentForm, setShowPaymentForm] = useState(false)
+  const [paymentAmount, setPaymentAmount] = useState('')
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>('cash')
+  const [paymentReference, setPaymentReference] = useState('')
 
   const loadData = async () => {
     try {
@@ -100,13 +112,22 @@ function OrdersPage() {
   const cancelled = orders.filter((o) => o.status === 'cancelled').length
 
   const formatPrice = (amount: number) =>
-    `LKR ${amount.toLocaleString('en-LK')}`
+    `LKR ${amount.toLocaleString('en-LK', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`
 
   const formatDate = (date: string) =>
     new Date(date).toLocaleDateString('en-LK', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
+    })
+
+  const formatDateTime = (date: string) =>
+    new Date(date).toLocaleString('en-LK', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
     })
 
   const statusStyle = (status: OrderStatus) => {
@@ -118,6 +139,17 @@ function OrdersPage() {
     }
 
     return styles[status]
+  }
+
+  const paymentStyle = (status: string) => {
+    const styles: Record<string, string> = {
+      unpaid: 'bg-red-500/10 text-red-400',
+      partially_paid: 'bg-amber-500/10 text-amber-400',
+      paid: 'bg-emerald-500/10 text-emerald-400',
+      refunded: 'bg-slate-500/10 text-slate-400',
+    }
+
+    return styles[status] || 'bg-slate-800 text-slate-300'
   }
 
   const showMessage = (message: string) => {
@@ -184,6 +216,58 @@ function OrdersPage() {
     }
   }
 
+  const handleRecordPayment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (!selectedOrder) return
+
+    const amount = Number(paymentAmount)
+    const amountPaid = selectedOrder.amountPaid ?? 0
+    const remaining = selectedOrder.totalAmount - amountPaid
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Enter a valid payment amount.')
+      return
+    }
+
+    if (amount > remaining) {
+      setError(
+        `Payment cannot exceed the remaining balance of ${formatPrice(remaining)}.`
+      )
+      return
+    }
+
+    try {
+      setSaving(true)
+      setError('')
+
+      const updatedOrder = await recordOrderPayment(
+        selectedOrder._id,
+        {
+          amount,
+          method: paymentMethod,
+          reference: paymentReference.trim() || undefined,
+        }
+      )
+
+      setSelectedOrder(updatedOrder)
+      setShowPaymentForm(false)
+      setPaymentAmount('')
+      setPaymentMethod('cash')
+      setPaymentReference('')
+
+      showMessage('Payment recorded successfully.')
+      await loadData()
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+        'Unable to record payment.'
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const summary = [
     {
       title: 'Total Orders',
@@ -227,6 +311,11 @@ function OrdersPage() {
       ? order.customerId?.email || 'No email'
       : 'No email'
 
+  const selectedAmountPaid = selectedOrder?.amountPaid ?? 0
+  const selectedRemaining = selectedOrder
+    ? Math.max(0, selectedOrder.totalAmount - selectedAmountPaid)
+    : 0
+
   return (
     <div className="space-y-7">
       {/* Header */}
@@ -236,7 +325,7 @@ function OrdersPage() {
             Orders Management
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            Track customer orders and manage their fulfilment.
+            Track customer orders, payments and fulfilment.
           </p>
         </div>
 
@@ -308,7 +397,7 @@ function OrdersPage() {
               Customer Orders
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              View and manage customer purchases.
+              View orders and manage customer payments.
             </p>
           </div>
 
@@ -349,7 +438,7 @@ function OrdersPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
+          <table className="w-full min-w-[950px] text-left">
             <thead className="bg-slate-900/70">
               <tr className="text-xs uppercase tracking-wider text-slate-400">
                 <th className="px-5 py-4 font-medium">Order ID</th>
@@ -357,6 +446,7 @@ function OrdersPage() {
                 <th className="px-5 py-4 font-medium">Products</th>
                 <th className="px-5 py-4 font-medium">Total</th>
                 <th className="px-5 py-4 font-medium">Date</th>
+                <th className="px-5 py-4 font-medium">Payment</th>
                 <th className="px-5 py-4 font-medium">Status</th>
                 <th className="px-5 py-4 font-medium">Action</th>
               </tr>
@@ -365,7 +455,7 @@ function OrdersPage() {
             <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-sm text-slate-400">
                     Loading orders...
                   </td>
                 </tr>
@@ -406,6 +496,38 @@ function OrdersPage() {
                       </td>
 
                       <td className="px-5 py-4">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              order.paymentStatus === 'paid'
+                                ? 'bg-emerald-500/10 text-emerald-400'
+                                : order.paymentStatus === 'partially_paid'
+                                  ? 'bg-amber-500/10 text-amber-400'
+                                  : 'bg-red-500/10 text-red-400'
+                            }`}
+                          >
+                            {order.paymentStatus === 'partially_paid'
+                              ? 'Partially Paid'
+                              : order.paymentStatus === 'paid'
+                                ? 'Paid'
+                                : 'Unpaid'}
+                          </span>
+
+                          {order.paymentStatus === 'partially_paid' && (
+                            <div className="text-xs">
+                              <span className="text-amber-400 font-semibold">
+                                LKR {(order.totalAmount - order.amountPaid).toLocaleString(
+                                  'en-LK',
+                                  { minimumFractionDigits: 2 }
+                                )}
+                              </span>
+                              <p className="text-slate-500">Remaining</p>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4">
                         <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle(order.status)}`}>
                           {order.status}
                         </span>
@@ -413,7 +535,11 @@ function OrdersPage() {
 
                       <td className="px-5 py-4">
                         <button
-                          onClick={() => setSelectedOrder(order)}
+                          onClick={() => {
+                            setSelectedOrder(order)
+                            setShowPaymentForm(false)
+                            setError('')
+                          }}
                           className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
                         >
                           <Eye size={16} />
@@ -425,7 +551,7 @@ function OrdersPage() {
 
                   {filteredOrders.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
+                      <td colSpan={8} className="py-12 text-center text-sm text-slate-400">
                         No matching orders found.
                       </td>
                     </tr>
@@ -457,9 +583,7 @@ function OrdersPage() {
             </div>
 
             <label className="block">
-              <span className="mb-2 block text-sm text-slate-300">
-                Select Customer
-              </span>
+              <span className="mb-2 block text-sm text-slate-300">Select Customer</span>
               <select
                 required
                 value={customerId}
@@ -476,9 +600,7 @@ function OrdersPage() {
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-sm text-slate-300">
-                Select Product
-              </span>
+              <span className="mb-2 block text-sm text-slate-300">Select Product</span>
               <select
                 required
                 value={productId}
@@ -486,7 +608,7 @@ function OrdersPage() {
                 className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
               >
                 <option value="">Choose a product</option>
-                {products.map((product) => (
+                {products.filter((product) => product.isActive).map((product) => (
                   <option key={product._id} value={product._id}>
                     {product.name} — Stock: {product.quantity}
                   </option>
@@ -509,9 +631,7 @@ function OrdersPage() {
             )}
 
             <label className="block">
-              <span className="mb-2 block text-sm text-slate-300">
-                Quantity
-              </span>
+              <span className="mb-2 block text-sm text-slate-300">Quantity</span>
               <input
                 type="number"
                 min="1"
@@ -524,9 +644,7 @@ function OrdersPage() {
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-sm text-slate-300">
-                Notes (optional)
-              </span>
+              <span className="mb-2 block text-sm text-slate-300">Notes (optional)</span>
               <textarea
                 rows={3}
                 value={notes}
@@ -573,12 +691,18 @@ function OrdersPage() {
           <div className="my-auto w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Order Details</h2>
-              <button onClick={() => setSelectedOrder(null)}>
+              <button
+                onClick={() => {
+                  setSelectedOrder(null)
+                  setShowPaymentForm(false)
+                  setError('')
+                }}
+              >
                 <X size={22} className="text-slate-400 hover:text-white" />
               </button>
             </div>
 
-            <div className="mt-6 space-y-4">
+            <div className="mt-6 max-h-[75vh] space-y-4 overflow-y-auto pr-1">
               <div>
                 <p className="text-xs text-slate-500">Order ID</p>
                 <p className="mt-1 font-semibold text-violet-400">
@@ -601,28 +725,202 @@ function OrdersPage() {
                 {selectedOrder.items.map((item, index) => (
                   <div key={`${item.productId}-${index}`} className="mt-2 text-sm text-white">
                     <p>{item.productName} × {item.quantity}</p>
-                    <p className="text-xs text-slate-400">
-                      {formatPrice(item.subtotal)}
-                    </p>
+                    <p className="text-xs text-slate-400">{formatPrice(item.subtotal)}</p>
                   </div>
                 ))}
               </div>
 
-              <div>
+              <div className="rounded-lg bg-slate-900 p-4">
                 <p className="text-xs text-slate-500">Order Total</p>
                 <p className="mt-1 text-xl font-bold text-white">
                   {formatPrice(selectedOrder.totalAmount)}
                 </p>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">Amount Paid</p>
+                    <p className="mt-1 font-semibold text-emerald-400">
+                      {formatPrice(selectedAmountPaid)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Remaining</p>
+                    <p className="mt-1 font-semibold text-amber-400">
+                      {formatPrice(selectedRemaining)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-700">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        selectedOrder.totalAmount > 0
+                          ? (selectedAmountPaid / selectedOrder.totalAmount) * 100
+                          : 0
+                      )}%`,
+                    }}
+                  />
+                </div>
               </div>
 
               <div>
                 <p className="text-xs text-slate-500">Payment Status</p>
-                <p className="mt-1 text-sm text-slate-300">
-                  {selectedOrder.paymentStatus}
-                </p>
+                <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-medium ${paymentStyle(selectedOrder.paymentStatus)}`}>
+                  {selectedOrder.paymentStatus.replace('_', ' ')}
+                </span>
               </div>
 
-              <div>
+              {/* Payment History */}
+              <div className="border-t border-slate-800 pt-4">
+                <div className="flex items-center gap-2">
+                  <History size={17} className="text-violet-400" />
+                  <h3 className="text-sm font-semibold text-white">Payment History</h3>
+                </div>
+
+                {!selectedOrder.payments?.length ? (
+                  <p className="mt-3 text-sm text-slate-500">
+                    No payments recorded yet.
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {selectedOrder.payments.map((payment) => (
+                      <div
+                        key={payment._id}
+                        className="rounded-lg border border-slate-800 bg-slate-900/70 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-semibold text-emerald-400">
+                            {formatPrice(payment.amount)}
+                          </span>
+                          <span className="text-xs capitalize text-slate-400">
+                            {payment.method.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs text-slate-500">
+                          {formatDateTime(payment.paidAt)}
+                        </p>
+                        {payment.reference && (
+                          <p className="mt-1 text-xs text-slate-400">
+                            Reference: {payment.reference}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Record Payment */}
+              {selectedOrder.paymentStatus !== 'paid' &&
+                selectedOrder.paymentStatus !== 'refunded' &&
+                selectedOrder.status !== 'cancelled' && (
+                  <div className="border-t border-slate-800 pt-4">
+                    {!showPaymentForm ? (
+                      <button
+                        onClick={() => {
+                          setPaymentAmount(String(selectedRemaining))
+                          setShowPaymentForm(true)
+                          setError('')
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-500"
+                      >
+                        <CreditCard size={18} />
+                        Record Payment
+                      </button>
+                    ) : (
+                      <form onSubmit={handleRecordPayment} className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-sm font-semibold text-white">
+                            Record Customer Payment
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setShowPaymentForm(false)}
+                            className="text-xs text-slate-400 hover:text-white"
+                          >
+                            Close
+                          </button>
+                        </div>
+
+                        <div className="rounded-lg bg-slate-900 p-3">
+                          <p className="text-xs text-slate-400">Remaining balance</p>
+                          <p className="mt-1 text-lg font-bold text-amber-400">
+                            {formatPrice(selectedRemaining)}
+                          </p>
+                        </div>
+
+                        <label className="block">
+                          <span className="mb-2 block text-sm text-slate-300">
+                            Payment Amount (LKR)
+                          </span>
+                          <input
+                            type="number"
+                            min="0.01"
+                            max={selectedRemaining}
+                            step="0.01"
+                            required
+                            value={paymentAmount}
+                            onChange={(event) => setPaymentAmount(event.target.value)}
+                            className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none focus:border-emerald-500"
+                          />
+                        </label>
+
+                        <label className="block">
+                          <span className="mb-2 block text-sm text-slate-300">
+                            Payment Method
+                          </span>
+                          <select
+                            value={paymentMethod}
+                            onChange={(event) =>
+                              setPaymentMethod(event.target.value as PaymentMethod)
+                            }
+                            className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none focus:border-emerald-500"
+                          >
+                            <option value="cash">Cash</option>
+                            <option value="card">Card</option>
+                            <option value="bank_transfer">Bank Transfer</option>
+                          </select>
+                        </label>
+
+                        <label className="block">
+                          <span className="mb-2 block text-sm text-slate-300">
+                            Reference Number (optional)
+                          </span>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={paymentReference}
+                            onChange={(event) =>
+                              setPaymentReference(event.target.value)
+                            }
+                            placeholder="Transaction or receipt reference"
+                            className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none focus:border-emerald-500"
+                          />
+                        </label>
+
+                        {error && (
+                          <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
+                            {error}
+                          </p>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={saving}
+                          className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          <Wallet size={17} />
+                          {saving ? 'Recording Payment...' : 'Save Payment'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+              <div className="border-t border-slate-800 pt-4">
                 <p className="text-xs text-slate-500">Current Status</p>
                 <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs ${statusStyle(selectedOrder.status)}`}>
                   {selectedOrder.status}
@@ -656,13 +954,15 @@ function OrdersPage() {
                         </button>
                       )}
 
-                      <button
-                        disabled={saving}
-                        onClick={() => void handleStatusUpdate('completed')}
-                        className="rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        Complete Order
-                      </button>
+                      {selectedOrder.status === 'confirmed' && (
+                        <button
+                          disabled={saving}
+                          onClick={() => void handleStatusUpdate('completed')}
+                          className="rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          Complete Order
+                        </button>
+                      )}
 
                       <button
                         disabled={saving}

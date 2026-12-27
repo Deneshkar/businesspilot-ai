@@ -14,4 +14,7 @@ router.post('/', controller.create)
 router.get('/', controller.list)
 router.patch('/:id/status', controller.updateStatus)
 
+// Record a payment for an order
+router.post('/:id/payments', controller.recordPayment)
+
 export default router

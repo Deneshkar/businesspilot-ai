@@ -13,6 +13,7 @@ import AssistantPage from './pages/AssistantPage'
 import InventoryPage from './pages/InventoryPage'
 import ApprovalsPage from './pages/ApprovalsPage'
 import OrdersPage from './pages/OrdersPage'
+import CustomersPage from './pages/CustomersPage'
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -26,6 +26,7 @@ const navigation = [
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Customers', path: '/customers', icon: Users },
   { name: 'Reports', path: '/reports', icon: BarChart3 },
+  { name: 'Settings', path: '/settings', icon: Settings },
 ]
 
 function Sidebar({ isOpen, onClose }: SidebarProps) {

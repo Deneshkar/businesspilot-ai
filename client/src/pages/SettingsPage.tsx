@@ -1,5 +1,5 @@
 
-import { Settings, Building2, Bell, ShieldCheck, User } from 'lucide-react'
+import { Building2, Bell, ShieldCheck, User } from 'lucide-react'
 
 function SettingsPage() {
   const sections = [

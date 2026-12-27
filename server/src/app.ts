@@ -13,6 +13,8 @@ import {
 import inventoryRoutes from './modules/inventory/inventory.routes'
 import customerRoutes from './modules/customers/customers.routes'
 import orderRoutes from './modules/orders/orders.routes'
+import reportsRoutes from './modules/reports/reports.routes'
+import aiRoutes from './modules/ai/ai.routes'
 
 const app = express()
 
@@ -73,5 +75,7 @@ app.get(
 app.use('/api/v1/inventory', inventoryRoutes)
 app.use('/api/v1/customers', customerRoutes)
 app.use('/api/v1/orders', orderRoutes)
+app.use('/api/v1/reports', reportsRoutes)
+app.use('/api/v1/ai', aiRoutes)
 
 export default app

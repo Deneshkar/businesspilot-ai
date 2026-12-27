@@ -1,161 +1,280 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ShoppingCart,
   Search,
   Clock,
   CheckCircle2,
-  XCircle,
   Package,
   Eye,
   Filter,
   X,
+  Plus,
+  RefreshCw,
 } from 'lucide-react'
 
-type OrderStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled'
+import {
+  getOrders,
+  createOrder,
+  updateOrderStatus,
+  type Order,
+  type OrderStatus,
+} from '../services/orderService'
 
-type Order = {
-  id: string
-  customer: string
-  email: string
-  product: string
-  quantity: number
-  total: number
-  date: string
-  status: OrderStatus
-}
+import { getCustomers, type Customer } from '../services/customerService'
+import { getProducts, type Product } from '../services/inventoryService'
 
-const initialOrders: Order[] = [
-  {
-    id: 'ORD-1001',
-    customer: 'Kasun Perera',
-    email: 'kasun@example.com',
-    product: 'Samsung Galaxy A55',
-    quantity: 2,
-    total: 250000,
-    date: '2026-12-20',
-    status: 'Pending',
-  },
-  {
-    id: 'ORD-1002',
-    customer: 'Nimal Fernando',
-    email: 'nimal@example.com',
-    product: 'Apple iPhone 15',
-    quantity: 1,
-    total: 245000,
-    date: '2026-12-21',
-    status: 'Confirmed',
-  },
-  {
-    id: 'ORD-1003',
-    customer: 'Amali Silva',
-    email: 'amali@example.com',
-    product: 'HP Pavilion Laptop',
-    quantity: 1,
-    total: 285000,
-    date: '2026-12-22',
-    status: 'Completed',
-  },
-  {
-    id: 'ORD-1004',
-    customer: 'Ravindu Jayasuriya',
-    email: 'ravindu@example.com',
-    product: 'Logitech Wireless Mouse',
-    quantity: 3,
-    total: 13500,
-    date: '2026-12-23',
-    status: 'Cancelled',
-  },
-  {
-    id: 'ORD-1005',
-    customer: 'Tharushi Perera',
-    email: 'tharushi@example.com',
-    product: 'Kingston 256GB SSD',
-    quantity: 2,
-    total: 37000,
-    date: '2026-12-24',
-    status: 'Pending',
-  },
-]
-
-type OrderFilter = 'All' | OrderStatus
+type OrderFilter = 'all' | OrderStatus
 
 function OrdersPage() {
-  const [orders, setOrders] = useState(initialOrders)
+  const [orders, setOrders] = useState<Order[]>([])
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<OrderFilter>('All')
+  const [filter, setFilter] = useState<OrderFilter>('all')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
 
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const [showForm, setShowForm] = useState(false)
+  const [customerId, setCustomerId] = useState('')
+  const [productId, setProductId] = useState('')
+  const [quantity, setQuantity] = useState(1)
+  const [notes, setNotes] = useState('')
+
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      setError('')
+
+      const [orderData, customerData, productData] = await Promise.all([
+        getOrders(),
+        getCustomers(),
+        getProducts(),
+      ])
+
+      setOrders(orderData)
+      setCustomers(customerData)
+      setProducts(productData)
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+        'Unable to load order information.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadData()
+  }, [])
+
   const filteredOrders = useMemo(() => {
+    const query = search.toLowerCase().trim()
+
     return orders.filter((order) => {
+      const customerName =
+        typeof order.customerId === 'object'
+          ? order.customerId?.name || ''
+          : ''
+
       const matchesSearch =
-        order.id.toLowerCase().includes(search.toLowerCase()) ||
-        order.customer.toLowerCase().includes(search.toLowerCase()) ||
-        order.product.toLowerCase().includes(search.toLowerCase())
+        order.orderNumber.toLowerCase().includes(query) ||
+        customerName.toLowerCase().includes(query) ||
+        order.items.some((item) =>
+          item.productName.toLowerCase().includes(query)
+        )
 
-      const matchesFilter =
-        filter === 'All' || order.status === filter
-
-      return matchesSearch && matchesFilter
+      return matchesSearch && (filter === 'all' || order.status === filter)
     })
   }, [orders, search, filter])
 
-  const pending = orders.filter((o) => o.status === 'Pending').length
-  const confirmed = orders.filter((o) => o.status === 'Confirmed').length
-  const completed = orders.filter((o) => o.status === 'Completed').length
-  const cancelled = orders.filter((o) => o.status === 'Cancelled').length
+  const pending = orders.filter((o) => o.status === 'pending').length
+  const confirmed = orders.filter((o) => o.status === 'confirmed').length
+  const completed = orders.filter((o) => o.status === 'completed').length
+  const cancelled = orders.filter((o) => o.status === 'cancelled').length
 
   const formatPrice = (amount: number) =>
     `LKR ${amount.toLocaleString('en-LK')}`
 
-  const updateStatus = (id: string, status: OrderStatus) => {
-    setOrders((previous) =>
-      previous.map((order) =>
-        order.id === id ? { ...order, status } : order
-      )
-    )
-
-    setSelectedOrder(null)
-  }
+  const formatDate = (date: string) =>
+    new Date(date).toLocaleDateString('en-LK', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
 
   const statusStyle = (status: OrderStatus) => {
     const styles: Record<OrderStatus, string> = {
-      Pending: 'bg-amber-500/10 text-amber-400',
-      Confirmed: 'bg-blue-500/10 text-blue-400',
-      Completed: 'bg-emerald-500/10 text-emerald-400',
-      Cancelled: 'bg-red-500/10 text-red-400',
+      pending: 'bg-amber-500/10 text-amber-400',
+      confirmed: 'bg-blue-500/10 text-blue-400',
+      completed: 'bg-emerald-500/10 text-emerald-400',
+      cancelled: 'bg-red-500/10 text-red-400',
     }
 
     return styles[status]
   }
 
+  const showMessage = (message: string) => {
+    setSuccess(message)
+    setError('')
+    window.setTimeout(() => setSuccess(''), 3000)
+  }
+
+  const handleCreateOrder = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (!customerId || !productId || quantity < 1) {
+      setError('Please select a customer, product and valid quantity.')
+      return
+    }
+
+    try {
+      setSaving(true)
+      setError('')
+
+      await createOrder({
+        customerId,
+        items: [{ productId, quantity }],
+        notes: notes.trim() || undefined,
+      })
+
+      setShowForm(false)
+      setCustomerId('')
+      setProductId('')
+      setQuantity(1)
+      setNotes('')
+
+      showMessage('Order created successfully.')
+      await loadData()
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+        'Unable to create order. Please check product stock.'
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleStatusUpdate = async (status: OrderStatus) => {
+    if (!selectedOrder) return
+
+    try {
+      setSaving(true)
+      setError('')
+
+      await updateOrderStatus(selectedOrder._id, status)
+
+      setSelectedOrder(null)
+      showMessage('Order status updated successfully.')
+      await loadData()
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+        'Unable to update order status.'
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const summary = [
-    { title: 'Total Orders', value: orders.length, icon: ShoppingCart, color: 'text-violet-400', bg: 'bg-violet-500/10' },
-    { title: 'Pending', value: pending, icon: Clock, color: 'text-amber-400', bg: 'bg-amber-500/10' },
-    { title: 'Confirmed', value: confirmed, icon: Package, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    { title: 'Completed', value: completed, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+    {
+      title: 'Total Orders',
+      value: orders.length,
+      icon: ShoppingCart,
+      color: 'text-violet-400',
+      bg: 'bg-violet-500/10',
+    },
+    {
+      title: 'Pending',
+      value: pending,
+      icon: Clock,
+      color: 'text-amber-400',
+      bg: 'bg-amber-500/10',
+    },
+    {
+      title: 'Confirmed',
+      value: confirmed,
+      icon: Package,
+      color: 'text-blue-400',
+      bg: 'bg-blue-500/10',
+    },
+    {
+      title: 'Completed',
+      value: completed,
+      icon: CheckCircle2,
+      color: 'text-emerald-400',
+      bg: 'bg-emerald-500/10',
+    },
   ]
+
+  const selectedProduct = products.find((p) => p._id === productId)
+
+  const getCustomerName = (order: Order) =>
+    typeof order.customerId === 'object'
+      ? order.customerId?.name || 'Unknown customer'
+      : 'Customer information unavailable'
+
+  const getCustomerEmail = (order: Order) =>
+    typeof order.customerId === 'object'
+      ? order.customerId?.email || 'No email'
+      : 'No email'
 
   return (
     <div className="space-y-7">
-
       {/* Header */}
-      <section>
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
-          Orders Management
-        </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Track customer orders and manage their fulfilment.
-        </p>
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">
+            Orders Management
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Track customer orders and manage their fulfilment.
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+          >
+            <RefreshCw size={17} />
+            Refresh
+          </button>
+
+          <button
+            onClick={() => {
+              setError('')
+              setShowForm(true)
+            }}
+            className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+          >
+            <Plus size={18} />
+            Create Order
+          </button>
+        </div>
       </section>
 
-      {/* Demo Notice */}
-      <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
-        <p className="text-sm text-blue-300">
-          Demonstration data: These sample orders are temporary.
-          Real orders will be loaded from MongoDB after backend integration.
-        </p>
-      </div>
+      {/* Notifications */}
+      {error && (
+        <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+          {success}
+        </div>
+      )}
 
       {/* Summary */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -163,14 +282,19 @@ function OrdersPage() {
           const Icon = item.icon
 
           return (
-            <div key={item.title} className="rounded-xl border border-slate-800 bg-slate-950 p-5">
+            <div
+              key={item.title}
+              className="rounded-xl border border-slate-800 bg-slate-950 p-5"
+            >
               <div className="flex items-center justify-between">
                 <p className="text-sm text-slate-400">{item.title}</p>
                 <div className={`rounded-lg p-2 ${item.bg}`}>
                   <Icon size={20} className={item.color} />
                 </div>
               </div>
-              <h2 className="mt-4 text-3xl font-bold text-white">{item.value}</h2>
+              <h2 className="mt-4 text-3xl font-bold text-white">
+                {loading ? '—' : item.value}
+              </h2>
             </div>
           )
         })}
@@ -178,10 +302,11 @@ function OrdersPage() {
 
       {/* Orders Table */}
       <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-
         <div className="flex flex-col gap-4 border-b border-slate-800 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-white">Customer Orders</h2>
+            <h2 className="text-lg font-semibold text-white">
+              Customer Orders
+            </h2>
             <p className="mt-1 text-sm text-slate-400">
               View and manage customer purchases.
             </p>
@@ -189,7 +314,10 @@ function OrdersPage() {
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative">
-              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <Search
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+              />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -199,17 +327,22 @@ function OrdersPage() {
             </div>
 
             <div className="relative">
-              <Filter size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Filter
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
               <select
                 value={filter}
-                onChange={(event) => setFilter(event.target.value as OrderFilter)}
+                onChange={(event) =>
+                  setFilter(event.target.value as OrderFilter)
+                }
                 className="w-full appearance-none rounded-lg border border-slate-700 bg-slate-900 py-2.5 pl-9 pr-4 text-sm text-white outline-none focus:border-violet-500 sm:w-40"
               >
-                <option value="All">All Orders</option>
-                <option value="Pending">Pending</option>
-                <option value="Confirmed">Confirmed</option>
-                <option value="Completed">Completed</option>
-                <option value="Cancelled">Cancelled</option>
+                <option value="all">All Orders</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
               </select>
             </div>
           </div>
@@ -221,7 +354,7 @@ function OrdersPage() {
               <tr className="text-xs uppercase tracking-wider text-slate-400">
                 <th className="px-5 py-4 font-medium">Order ID</th>
                 <th className="px-5 py-4 font-medium">Customer</th>
-                <th className="px-5 py-4 font-medium">Product</th>
+                <th className="px-5 py-4 font-medium">Products</th>
                 <th className="px-5 py-4 font-medium">Total</th>
                 <th className="px-5 py-4 font-medium">Date</th>
                 <th className="px-5 py-4 font-medium">Status</th>
@@ -230,99 +363,262 @@ function OrdersPage() {
             </thead>
 
             <tbody className="divide-y divide-slate-800">
-              {filteredOrders.map((order) => (
-                <tr key={order.id} className="transition hover:bg-slate-900/60">
-                  <td className="px-5 py-4 text-sm font-semibold text-violet-400">
-                    {order.id}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-medium text-white">{order.customer}</p>
-                    <p className="mt-1 text-xs text-slate-500">{order.email}</p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm text-white">{order.product}</p>
-                    <p className="mt-1 text-xs text-slate-500">Qty: {order.quantity}</p>
-                  </td>
-
-                  <td className="px-5 py-4 text-sm font-medium text-white">
-                    {formatPrice(order.total)}
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-slate-400">
-                    {order.date}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle(order.status)}`}>
-                      {order.status}
-                    </span>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <button
-                      onClick={() => setSelectedOrder(order)}
-                      className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
-                    >
-                      <Eye size={16} />
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredOrders.length === 0 && (
+              {loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
-                    No matching orders found.
+                    Loading orders...
                   </td>
                 </tr>
+              ) : (
+                <>
+                  {filteredOrders.map((order) => (
+                    <tr
+                      key={order._id}
+                      className="transition hover:bg-slate-900/60"
+                    >
+                      <td className="px-5 py-4 text-sm font-semibold text-violet-400">
+                        {order.orderNumber}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <p className="text-sm font-medium text-white">
+                          {getCustomerName(order)}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {getCustomerEmail(order)}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {order.items.map((item, index) => (
+                          <p key={`${item.productId}-${index}`} className="text-sm text-white">
+                            {item.productName} × {item.quantity}
+                          </p>
+                        ))}
+                      </td>
+
+                      <td className="px-5 py-4 text-sm font-medium text-white">
+                        {formatPrice(order.totalAmount)}
+                      </td>
+
+                      <td className="px-5 py-4 text-sm text-slate-400">
+                        {formatDate(order.createdAt)}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle(order.status)}`}>
+                          {order.status}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <button
+                          onClick={() => setSelectedOrder(order)}
+                          className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                        >
+                          <Eye size={16} />
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {filteredOrders.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
+                        No matching orders found.
+                      </td>
+                    </tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>
         </div>
 
         <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-500">
-          Showing {filteredOrders.length} of {orders.length} demonstration orders
+          Showing {filteredOrders.length} of {orders.length} orders
           <span className="ml-3">Cancelled: {cancelled}</span>
         </div>
       </section>
 
+      {/* Create Order Modal */}
+      {showForm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <form
+            onSubmit={handleCreateOrder}
+            className="my-auto w-full max-w-lg space-y-5 rounded-2xl border border-slate-700 bg-slate-950 p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">Create New Order</h2>
+              <button type="button" onClick={() => setShowForm(false)}>
+                <X size={22} className="text-slate-400 hover:text-white" />
+              </button>
+            </div>
+
+            <label className="block">
+              <span className="mb-2 block text-sm text-slate-300">
+                Select Customer
+              </span>
+              <select
+                required
+                value={customerId}
+                onChange={(event) => setCustomerId(event.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
+              >
+                <option value="">Choose a customer</option>
+                {customers.map((customer) => (
+                  <option key={customer._id} value={customer._id}>
+                    {customer.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-sm text-slate-300">
+                Select Product
+              </span>
+              <select
+                required
+                value={productId}
+                onChange={(event) => setProductId(event.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
+              >
+                <option value="">Choose a product</option>
+                {products.map((product) => (
+                  <option key={product._id} value={product._id}>
+                    {product.name} — Stock: {product.quantity}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {selectedProduct && (
+              <div className="rounded-lg bg-slate-900 p-4">
+                <p className="text-sm text-slate-300">
+                  Selling price: {formatPrice(selectedProduct.sellingPrice)}
+                </p>
+                <p className="mt-1 text-sm text-slate-300">
+                  Available stock: {selectedProduct.quantity}
+                </p>
+                <p className="mt-2 font-semibold text-violet-400">
+                  Estimated total: {formatPrice(selectedProduct.sellingPrice * quantity)}
+                </p>
+              </div>
+            )}
+
+            <label className="block">
+              <span className="mb-2 block text-sm text-slate-300">
+                Quantity
+              </span>
+              <input
+                type="number"
+                min="1"
+                max={selectedProduct?.quantity}
+                required
+                value={quantity}
+                onChange={(event) => setQuantity(Number(event.target.value))}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
+              />
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-sm text-slate-300">
+                Notes (optional)
+              </span>
+              <textarea
+                rows={3}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
+              />
+            </label>
+
+            {error && (
+              <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
+                {error}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  saving ||
+                  !customers.length ||
+                  !products.length ||
+                  !selectedProduct ||
+                  quantity > (selectedProduct?.quantity ?? 0)
+                }
+                className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {saving ? 'Creating...' : 'Create Order'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Order Details Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-6 shadow-2xl">
-
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <div className="my-auto w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Order Details</h2>
-              <button onClick={() => setSelectedOrder(null)} className="text-slate-400 hover:text-white">
-                <X size={22} />
+              <button onClick={() => setSelectedOrder(null)}>
+                <X size={22} className="text-slate-400 hover:text-white" />
               </button>
             </div>
 
             <div className="mt-6 space-y-4">
               <div>
                 <p className="text-xs text-slate-500">Order ID</p>
-                <p className="mt-1 font-semibold text-violet-400">{selectedOrder.id}</p>
+                <p className="mt-1 font-semibold text-violet-400">
+                  {selectedOrder.orderNumber}
+                </p>
               </div>
 
               <div>
                 <p className="text-xs text-slate-500">Customer</p>
-                <p className="mt-1 text-white">{selectedOrder.customer}</p>
-                <p className="text-xs text-slate-400">{selectedOrder.email}</p>
+                <p className="mt-1 text-white">
+                  {getCustomerName(selectedOrder)}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {getCustomerEmail(selectedOrder)}
+                </p>
               </div>
 
               <div>
-                <p className="text-xs text-slate-500">Product</p>
-                <p className="mt-1 text-white">{selectedOrder.product}</p>
-                <p className="text-xs text-slate-400">Quantity: {selectedOrder.quantity}</p>
+                <p className="text-xs text-slate-500">Products</p>
+                {selectedOrder.items.map((item, index) => (
+                  <div key={`${item.productId}-${index}`} className="mt-2 text-sm text-white">
+                    <p>{item.productName} × {item.quantity}</p>
+                    <p className="text-xs text-slate-400">
+                      {formatPrice(item.subtotal)}
+                    </p>
+                  </div>
+                ))}
               </div>
 
               <div>
                 <p className="text-xs text-slate-500">Order Total</p>
                 <p className="mt-1 text-xl font-bold text-white">
-                  {formatPrice(selectedOrder.total)}
+                  {formatPrice(selectedOrder.totalAmount)}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs text-slate-500">Payment Status</p>
+                <p className="mt-1 text-sm text-slate-300">
+                  {selectedOrder.paymentStatus}
                 </p>
               </div>
 
@@ -333,33 +629,45 @@ function OrdersPage() {
                 </span>
               </div>
 
-              {selectedOrder.status !== 'Completed' &&
-                selectedOrder.status !== 'Cancelled' && (
+              {selectedOrder.notes && (
+                <div>
+                  <p className="text-xs text-slate-500">Notes</p>
+                  <p className="mt-1 text-sm text-slate-300">
+                    {selectedOrder.notes}
+                  </p>
+                </div>
+              )}
+
+              {selectedOrder.status !== 'completed' &&
+                selectedOrder.status !== 'cancelled' && (
                   <div className="border-t border-slate-800 pt-4">
                     <p className="mb-3 text-sm font-medium text-white">
                       Update order status
                     </p>
 
                     <div className="grid grid-cols-2 gap-3">
-                      {selectedOrder.status === 'Pending' && (
+                      {selectedOrder.status === 'pending' && (
                         <button
-                          onClick={() => updateStatus(selectedOrder.id, 'Confirmed')}
-                          className="rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+                          disabled={saving}
+                          onClick={() => void handleStatusUpdate('confirmed')}
+                          className="rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                         >
                           Confirm Order
                         </button>
                       )}
 
                       <button
-                        onClick={() => updateStatus(selectedOrder.id, 'Completed')}
-                        className="rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+                        disabled={saving}
+                        onClick={() => void handleStatusUpdate('completed')}
+                        className="rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                       >
                         Complete Order
                       </button>
 
                       <button
-                        onClick={() => updateStatus(selectedOrder.id, 'Cancelled')}
-                        className="col-span-2 rounded-lg border border-red-500/30 px-3 py-3 text-sm font-semibold text-red-400 hover:bg-red-500/10"
+                        disabled={saving}
+                        onClick={() => void handleStatusUpdate('cancelled')}
+                        className="col-span-2 rounded-lg border border-red-500/30 px-3 py-3 text-sm font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
                       >
                         Cancel Order
                       </button>

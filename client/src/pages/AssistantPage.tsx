@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
   Bot,
   Send,
@@ -9,10 +9,19 @@ import {
   ShoppingCart,
   BarChart3,
   ShieldCheck,
-  Clock,
   Plus,
   MessageSquare,
+  User,
+  AlertCircle,
 } from 'lucide-react'
+
+import { sendAIMessage } from '../services/aiService'
+
+type ChatMessage = {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+}
 
 const suggestions = [
   {
@@ -25,11 +34,11 @@ const suggestions = [
     title: 'Sales overview',
     description: 'Understand your business sales.',
     icon: TrendingUp,
-    prompt: 'Show me today’s sales overview.',
+    prompt: 'Show me my business sales overview.',
   },
   {
     title: 'Manage orders',
-    description: 'Review your recent customer orders.',
+    description: 'Review recent customer orders.',
     icon: ShoppingCart,
     prompt: 'Show me the latest customer orders.',
   },
@@ -43,63 +52,111 @@ const suggestions = [
 
 function AssistantPage() {
   const [message, setMessage] = useState('')
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleSend = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault()
+
+    const trimmedMessage = message.trim()
+
+    if (!trimmedMessage || loading) return
+
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: trimmedMessage,
+    }
+
+    setMessages((previous) => [...previous, userMessage])
+    setMessage('')
+    setError('')
+    setLoading(true)
+
+    try {
+      const response = await sendAIMessage(trimmedMessage)
+
+      const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: response,
+      }
+
+      setMessages((previous) => [...previous, assistantMessage])
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+        'Unable to contact BusinessPilot AI. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const startNewConversation = () => {
+    if (loading) return
+
+    setMessages([])
+    setMessage('')
+    setError('')
+  }
+
+  const handleSuggestion = (prompt: string) => {
+    setMessage(prompt)
+  }
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-10rem)] max-w-5xl flex-col">
 
-      {/* Page Header */}
+      {/* Header */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-violet-600/15 p-3">
+            <Bot size={27} className="text-violet-400" />
+          </div>
 
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-violet-600/15 p-3">
-              <Bot size={27} className="text-violet-400" />
-            </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white sm:text-3xl">
+              AI Assistant
+            </h1>
 
-            <div>
-              <h1 className="text-2xl font-bold text-white sm:text-3xl">
-                AI Assistant
-              </h1>
-
-              <p className="mt-1 text-sm text-slate-400">
-                Your intelligent business operations assistant.
-              </p>
-            </div>
+            <p className="mt-1 text-sm text-slate-400">
+              Your intelligent business operations assistant.
+            </p>
           </div>
         </div>
 
         <button
-          onClick={() => setMessage('')}
-          className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800"
+          onClick={startNewConversation}
+          disabled={loading}
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
         >
           <Plus size={17} />
           New conversation
         </button>
-
       </div>
 
       {/* AI Status */}
-      <div className="mb-6 flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
-        <Clock size={20} className="shrink-0 text-amber-400" />
+      <div className="mb-6 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+        <ShieldCheck size={20} className="shrink-0 text-emerald-400" />
 
         <div>
-          <p className="text-sm font-medium text-amber-300">
-            AI engine not connected yet
+          <p className="text-sm font-medium text-emerald-300">
+            AI assistant connected
           </p>
 
           <p className="mt-1 text-xs text-slate-400">
-            The assistant interface is ready. AI execution will be
-            enabled after backend integration.
+            BusinessPilot AI is ready to process your business questions.
           </p>
         </div>
       </div>
 
-      {/* Main Assistant Area */}
-      <div className="flex flex-1 flex-col rounded-2xl border border-slate-800 bg-slate-950">
+      {/* Conversation */}
+      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950">
 
         {/* Conversation Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-600/15">
               <Sparkles size={20} className="text-violet-400" />
@@ -111,7 +168,7 @@ function AssistantPage() {
               </h2>
 
               <p className="text-xs text-slate-500">
-                Business operations assistant
+                Powered by Groq
               </p>
             </div>
           </div>
@@ -120,98 +177,155 @@ function AssistantPage() {
             <ShieldCheck size={16} />
             Secure workspace
           </div>
-
         </div>
 
-        {/* Welcome Content */}
-        <div className="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center">
+        {/* Messages */}
+        <div className="flex min-h-[400px] flex-1 flex-col gap-5 overflow-y-auto p-5">
 
-          <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-900/30">
-            <Bot size={34} className="text-white" />
-          </div>
+          {messages.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+              <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-900/30">
+                <Bot size={34} className="text-white" />
+              </div>
 
-          <h2 className="text-2xl font-bold text-white">
-            How can I help your business?
-          </h2>
+              <h2 className="text-2xl font-bold text-white">
+                How can I help your business?
+              </h2>
 
-          <p className="mt-3 max-w-lg text-sm leading-6 text-slate-400">
-            Ask questions, explore your business information and
-            manage operations using natural language.
-          </p>
+              <p className="mt-3 max-w-lg text-sm leading-6 text-slate-400">
+                Ask questions about inventory, customers, orders and business performance.
+              </p>
 
-          {/* Suggestion Cards */}
-          <div className="mt-10 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-10 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+                {suggestions.map((suggestion) => {
+                  const Icon = suggestion.icon
 
-            {suggestions.map((suggestion) => {
-              const Icon = suggestion.icon
+                  return (
+                    <button
+                      key={suggestion.title}
+                      onClick={() => handleSuggestion(suggestion.prompt)}
+                      className="group flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-violet-500/50 hover:bg-slate-900"
+                    >
+                      <div className="rounded-lg bg-violet-500/10 p-2">
+                        <Icon size={20} className="text-violet-400" />
+                      </div>
 
-              return (
-                <button
-                  key={suggestion.title}
-                  onClick={() => setMessage(suggestion.prompt)}
-                  className="group flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-violet-500/50 hover:bg-slate-900"
+                      <div>
+                        <p className="text-sm font-semibold text-white group-hover:text-violet-300">
+                          {suggestion.title}
+                        </p>
+
+                        <p className="mt-1 text-xs leading-5 text-slate-400">
+                          {suggestion.description}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            messages.map((chatMessage) => (
+              <div
+                key={chatMessage.id}
+                className={`flex gap-3 ${
+                  chatMessage.role === 'user'
+                    ? 'justify-end'
+                    : 'justify-start'
+                }`}
+              >
+                {chatMessage.role === 'assistant' && (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-600/15">
+                    <Bot size={19} className="text-violet-400" />
+                  </div>
+                )}
+
+                <div
+                  className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                    chatMessage.role === 'user'
+                      ? 'bg-violet-600 text-white'
+                      : 'border border-slate-800 bg-slate-900 text-slate-200'
+                  }`}
                 >
-                  <div className="rounded-lg bg-violet-500/10 p-2">
-                    <Icon size={20} className="text-violet-400" />
+                  <p className="whitespace-pre-wrap text-sm leading-6">
+                    {chatMessage.content}
+                  </p>
+                </div>
+
+                {chatMessage.role === 'user' && (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-800">
+                    <User size={18} className="text-slate-300" />
                   </div>
+                )}
+              </div>
+            ))
+          )}
 
-                  <div>
-                    <p className="text-sm font-semibold text-white group-hover:text-violet-300">
-                      {suggestion.title}
-                    </p>
+          {loading && (
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600/15">
+                <Bot size={19} className="text-violet-400" />
+              </div>
 
-                    <p className="mt-1 text-xs leading-5 text-slate-400">
-                      {suggestion.description}
-                    </p>
-                  </div>
-                </button>
-              )
-            })}
+              <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
+                <p className="animate-pulse text-sm text-slate-400">
+                  BusinessPilot AI is thinking...
+                </p>
+              </div>
+            </div>
+          )}
 
-          </div>
-
+          {error && (
+            <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+              <AlertCircle size={18} className="shrink-0" />
+              {error}
+            </div>
+          )}
         </div>
 
         {/* Message Composer */}
         <div className="border-t border-slate-800 p-4 sm:p-5">
-
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-3 focus-within:border-violet-500">
-
+          <form
+            onSubmit={(event) => void handleSend(event)}
+            className="rounded-xl border border-slate-700 bg-slate-900 p-3 focus-within:border-violet-500"
+          >
             <textarea
               value={message}
               onChange={(event) => setMessage(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault()
+                  void handleSend()
+                }
+              }}
               placeholder="Ask BusinessPilot AI anything about your business..."
               rows={2}
-              className="w-full resize-none bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+              disabled={loading}
+              className="w-full resize-none bg-transparent text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-50"
             />
 
             <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-3">
-
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <MessageSquare size={15} />
                 Natural language instructions
               </div>
 
               <button
-                disabled
-                title="Available after AI backend integration"
-                className="flex cursor-not-allowed items-center gap-2 rounded-lg bg-violet-600/40 px-4 py-2 text-sm font-medium text-white/60"
+                type="submit"
+                disabled={!message.trim() || loading}
+                className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Send
+                {loading ? 'Sending...' : 'Send'}
                 <Send size={15} />
               </button>
-
             </div>
-          </div>
+          </form>
 
           <p className="mt-3 text-center text-xs text-slate-500">
             BusinessPilot AI will verify business operations before reporting success.
           </p>
-
         </div>
-
       </div>
-
     </div>
   )
 }

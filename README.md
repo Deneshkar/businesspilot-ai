@@ -1,9 +1,12 @@
-<p align="center">
-  <h1 align="center">🤖 Shalora AI</h1>
-  <p align="center">
-    Autonomous AI Business Operations Platform
-  </p>
-</p>
+<table align="center">
+  <tr>
+    <td align="center" bgcolor="#0b1020">
+      <img src="client/public/image/Shalora%20AI%20Gradient%20Ribbon%20Logo.png" alt="Shalora AI — Business Operations Platform" width="720" />
+    </td>
+  </tr>
+</table>
+
+<p align="center">Autonomous AI Business Operations Platform</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/React-19-blue?logo=react" alt="React" />

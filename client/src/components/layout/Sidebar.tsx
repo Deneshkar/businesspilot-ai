@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { X, Zap } from 'lucide-react'
+import { X } from 'lucide-react'
 
 import {
   primaryNavigation,
@@ -41,18 +41,11 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
         }`}
       >
         <div className="flex h-20 items-center justify-between border-b border-slate-800 px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600">
-              <Zap className="h-6 w-6 text-white" />
-            </div>
-
-            <div>
-              <h1 className="text-lg font-bold text-white">
-                Shalora AI
-              </h1>
-              <p className="text-xs text-slate-400">AI Operations</p>
-            </div>
-          </div>
+          <img
+            src="/image/Shalora%20AI%20Gradient%20Ribbon%20Logo.png"
+            alt="Shalora AI — Business Operations Platform"
+            className="h-auto w-40"
+          />
 
           <button onClick={onClose} className="text-slate-400 lg:hidden">
             <X size={22} />

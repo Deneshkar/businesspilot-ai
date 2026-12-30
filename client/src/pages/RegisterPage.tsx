@@ -45,6 +45,11 @@ const RegisterPage = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+        <img
+          src="/image/Shalora%20AI%20Gradient%20Ribbon%20Logo.png"
+          alt="Shalora AI — Business Operations Platform"
+          className="mx-auto mb-6 h-auto w-72 max-w-full"
+        />
         <h1 className="text-3xl font-bold text-white">
           Create your account
         </h1>

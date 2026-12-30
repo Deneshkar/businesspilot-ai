@@ -6,7 +6,6 @@ import remarkGfm from 'remark-gfm'
 import {
   Bot,
   Send,
-  Sparkles,
   Package,
   TrendingUp,
   ShoppingCart,
@@ -295,14 +294,12 @@ function AssistantPage() {
         {/* Conversation Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-600/15">
-              <Sparkles size={20} className="text-violet-400" />
-            </div>
-
             <div>
-              <h2 className="text-sm font-semibold text-white">
-                Shalora AI
-              </h2>
+              <img
+                src="/image/Shalora%20AI%20Gradient%20Ribbon%20Logo.png"
+                alt="Shalora AI — Business Operations Platform"
+                className="h-auto w-36"
+              />
               <p className="text-xs text-slate-500">
                 Powered by Groq
               </p>

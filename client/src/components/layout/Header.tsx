@@ -56,12 +56,17 @@ function Header({ onMenuClick }: HeaderProps) {
           <Menu size={24} />
         </button>
 
-        <div>
+        <img
+          src="/image/Shalora%20AI%20Gradient%20Ribbon%20Logo.png"
+          alt="Shalora AI — Business Operations Platform"
+          className="h-auto w-28 sm:w-36"
+        />
+
+        <div className="hidden xl:block">
           <h2 className="text-lg font-semibold text-white">
             Business Workspace
           </h2>
-
-          <p className="hidden text-xs text-slate-400 sm:block">
+          <p className="text-xs text-slate-400">
             Manage your business operations
           </p>
         </div>

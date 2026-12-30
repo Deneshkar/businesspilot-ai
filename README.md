@@ -1,279 +1,171 @@
-# Shalora AI
+<p align="center">
+  <h1 align="center">🤖 Shalora AI</h1>
+  <p align="center">
+    Autonomous AI Business Operations Platform
+  </p>
+</p>
 
-Autonomous AI Business Operations Platform.
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-blue?logo=react" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-Ready-blue?logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite-Build-orange?logo=vite" alt="Vite" />
+  <img src="https://img.shields.io/badge/Tailwind-CSS%20v4-teal?logo=tailwindcss" alt="Tailwind" />
+  <img src="https://img.shields.io/badge/Node.js-Express-green?logo=node.js" alt="Node.js" />
+  <img src="https://img.shields.io/badge/MongoDB-Database-green?logo=mongodb" alt="MongoDB" />
+  <img src="https://img.shields.io/badge/Groq-API-black?logo=groq" alt="Groq" />
+  <img src="https://img.shields.io/badge/BullMQ-Redis-purple?logo=redis" alt="Redis" />
+  <img src="https://img.shields.io/badge/n8n-Workflow-blue?logo=n8n" alt="n8n" />
+</p>
 
-## Overview
+---
 
-Shalora AI is an AI-powered business operations assistant designed initially for electronics retail shops.
+## 👋 Welcome to Shalora AI
 
-It understands natural-language instructions, creates execution plans, uses authorized business tools, performs multi-step operations and verifies execution results.
+**Shalora AI** is an AI-powered business operations assistant built for electronics retail shops. It turns natural-language instructions into real business actions — checking inventory, managing orders, tracking customers, generating forecasts, and more — all through an intelligent chat interface.
 
-## Technology Stack
+Whether you're a shop owner, manager, or cashier, Shalora AI helps you run your business smarter and faster.
 
-- React 19 + TypeScript + Vite (frontend)
-- Tailwind CSS v4 (styling)
-- React Router DOM (client-side routing)
-- Lucide React (icons)
-- Recharts (charts)
-- React Markdown / Remark GFM (markdown rendering)
-- Axios (HTTP client)
-- Node.js + Express.js (backend API)
-- MongoDB / Mongoose (database)
-- Groq SDK (LLM inference via OpenAI-compatible endpoint)
-- BullMQ + Redis (forecast queues and scheduled jobs)
-- JWT (access & refresh tokens), Argon2 (password hashing)
-- Zod (runtime validation)
-- Helmet, CORS, Morgan (security and logging)
-- Vitest + Supertest + MongoDB Memory Server (backend testing)
-- n8n (automation webhooks and workflows)
-- Docker (containerization)
+---
 
-## Project Structure
+## ✨ Key Features
+
+### 🧠 AI Assistant
+- Chat with your business using plain language
+- Real-time inventory, order, customer, and sales lookups
+- Multi-step planning and autonomous task execution
+- Role-based tool access — users only see what they're allowed to use
+- Approval-based mutations: stock changes and order status updates create pending approvals instead of editing data directly
+
+### 📦 Inventory Management
+- Add, edit, and track products (name, SKU, category, brand, price, quantity)
+- Low-stock detection and smart restock suggestions
+- Stock adjustment requests with approval workflow
+
+### 🛒 Order Management
+- Create and view orders
+- Track payment status (unpaid, partially paid, paid)
+- Order status flow: Pending → Confirmed → Completed
+- Status changes via approval requests
+
+### 👥 Customer Management
+- Customer profiles with name, email, phone, and address
+- Smart customer search
+- Inactive customer identification
+
+### 👷 Employee & Role Management
+- Roles: Owner, Admin, Manager, Inventory Staff, Cashier
+- Granular permissions per role
+- Employee invites, role updates, and suspensions
+
+### ✅ Approval Workflow
+- Stock adjustments and order status changes need approval
+- Approve, reject, or dismiss requests
+- Full audit trail of who approved what and when
+
+### 📊 Business Intelligence & Analytics
+- Sales analytics with period filtering
+- Top-selling and slow-moving products
+- Inventory intelligence and reorder suggestions
+- Customer insights and retention tracking
+- Product demand forecasting (daily & monthly)
+- AI-generated business recommendations
+- Anomaly detection with acknowledge/resolve workflow
+
+### ⚙️ Automation & n8n
+- Signed webhook ingestion for n8n workflows
+- Business event types: low-stock alerts, new orders, payments, daily summaries, pending payment reminders
+- Event deduplication to prevent duplicate notifications
+- Pre-built n8n workflows included in `automation/workflows/`
+
+---
+
+## 🏗️ Project Structure
 
 ```
 businesspilot-ai/
-├── client/                 # Frontend application (React, Vite, TypeScript, Tailwind)
-│   ├── src/
-│   │   ├── components/     # Reusable UI components, layout, permission guards
-│   │   ├── pages/          # Dashboard, Assistant, Inventory, Orders, Customers, etc.
-│   │   ├── context/        # AuthContext, PermissionContext
-│   │   ├── hooks/          # React hooks
-│   │   ├── services/       # API service layer (auth, inventory, orders, AI, etc.)
-│   │   ├── config/         # Navigation and permission config
-│   │   ├── routes/         # ProtectedRoute wrapper
-│   │   ├── types/          # TypeScript type definitions
-│   │   ├── utils/          # Utility functions
-│   │   ├── App.tsx
-│   │   ├── index.css
-│   │   └── main.tsx
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── index.html
-├── server/                 # Backend application (Node, Express, TypeScript)
-│   ├── src/
-│   │   ├── app.ts          # Express app setup and route mounting
-│   │   ├── server.ts       # Entry point, DB connection, schedulers
-│   │   ├── config/         # Database, Groq, permissions configuration
-│   │   ├── middleware/     # Auth, business access, permission middleware
-│   │   ├── models/         # Mongoose models (User, Business, Product, Order, etc.)
-│   │   ├── modules/        # Feature modules
-│   │   │   ├── auth/                 # Authentication (register, login, tokens)
-│   │   │   ├── ai/                   # AI chat, agent tasks, tools, planning, execution, memory, monitoring
-│   │   │   ├── inventory/            # Product inventory management
-│   │   │   ├── orders/               # Order management
-│   │   │   ├── customers/            # Customer management
-│   │   │   ├── employees/            # Employee/membership management
-│   │   │   ├── approvals/            # Approval workflow requests
-│   │   │   ├── automation/           # n8n webhooks and business events
-│   │   │   ├── business-intelligence/# Analytics, forecasting, recommendations, anomaly detection
-│   │   │   └── reports/              # Business reports
-│   │   ├── types/          # TypeScript type definitions
-│   │   └── utils/          # Error handling, permissions, token utilities
-│   ├── tests/              # RBAC, authorization, and phase tests
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── vitest.config.mts
-├── automation/             # n8n workflow JSON definitions
-│   └── workflows/
-│       ├── 01-low-stock-alert.json
-│       ├── 02-new-order-notification.json
-│       ├── 03-payment-recorded-notification.json
-│       ├── 04-approval-request-notification.json
-│       ├── 05-daily-sales-summary.json
-│       └── 06-pending-payment-reminder.json
-├── docs/                   # Project documentation (currently empty)
-└── README.md
+├── 📁 client/              # Frontend (React 19 + TypeScript + Vite + Tailwind)
+│   ├── 📁 src/
+│   │   ├── 📁 components/  # Reusable UI, layout, permission guards
+│   │   ├── 📁 pages/       # Dashboard, Assistant, Inventory, Orders, etc.
+│   │   ├── 📁 context/     # Auth & Permission context
+│   │   ├── 📁 services/    # API service layer
+│   │   ├── 📁 config/      # Navigation & permission config
+│   │   ├── 📁 routes/      # Protected route wrapper
+│   │   ├── 📁 types/       # TypeScript types
+│   │   └── 📄 App.tsx
+│   ├── 📄 package.json
+│   └── 📄 vite.config.ts
+├── 📁 server/              # Backend (Node.js + Express + TypeScript)
+│   ├── 📁 src/
+│   │   ├── 📁 config/      # Database, Groq, permissions
+│   │   ├── 📁 middleware/  # Auth, business access, permissions
+│   │   ├── 📁 models/      # Mongoose models
+│   │   ├── 📁 modules/     # Feature modules (auth, ai, inventory, orders, etc.)
+│   │   └── 📄 server.ts    # Entry point
+│   ├── 📁 tests/           # RBAC & authorization tests
+│   ├── 📄 package.json
+│   └── 📄 tsconfig.json
+├── 📁 automation/          # n8n workflow JSON definitions
+│   └── 📁 workflows/       # 6 pre-built automation workflows
+├── 📁 docs/                # Project documentation
+└── 📄 README.md
 ```
 
-## Core Features
+---
 
-### AI Assistant
+## 🚀 Getting Started
 
-- Natural-language chat interface powered by Groq (Llama/GPT-OSS models)
-- Tool-using AI agent that queries real business data (inventory, orders, customers, sales)
-- Multi-step autonomous agent with planning and execution
-- Role-based tool authorization — tools are gated by user permissions
-- Approval-based mutations: stock adjustments and order status changes create approval requests rather than mutating data directly
-- AI activity logging with status tracking (success, failed, pending)
-- Business memory context for grounded responses
+### Prerequisites
+- **Node.js** v20+
+- **MongoDB** (local or Atlas)
+- **Redis** (optional — for forecast scheduling)
+- **Groq API key** (get one at [groq.com](https://groq.com))
+- **n8n instance** (optional — for automation webhooks)
 
-Available AI tools:
-- `get_low_stock_products` — Find products at or below their low-stock threshold
-- `get_inventory_products` — Browse/search inventory products
-- `search_customers` — Search customers by name, email, or phone
-- `get_recent_orders` — Retrieve recent orders
-- `get_sales_summary` — Get paid revenue and order count summary
-- `get_business_intelligence` — Grounded business overview (sales, inventory, customers, forecast, recommendations, anomalies)
-- `request_stock_adjustment` — Create a stock adjustment approval request (does not change stock until approved)
-- `request_order_status_change` — Create an order status change approval request (pending → confirmed → completed)
+### 1️⃣ Clone the repository
 
-### Inventory Management
+```bash
+git clone https://github.com/Deneshkar/businesspilot-ai.git
+cd businesspilot-ai
+```
 
-- Full CRUD for products (name, SKU, category, brand, prices, quantity, low-stock threshold)
-- Low-stock detection and alerts
-- Stock adjustment via approval workflow
+### 2️⃣ Backend setup
 
-### Order Management
+```bash
+cd server
+cp .env.example .env
+# Edit .env with your configuration
+npm install
+npm run dev       # Start development server (tsx watch)
+npm run build     # Compile TypeScript
+npm start         # Run production build
+```
 
-- Order creation, viewing, and status transitions (pending → confirmed → completed)
-- Payment status tracking (unpaid, partially paid, paid)
-- Order status changes via approval workflow
+### 3️⃣ Frontend setup
 
-### Customer Management
+```bash
+cd client
+npm install
+npm run dev       # Start Vite dev server (http://localhost:5173)
+npm run build     # Production build
+npm run preview   # Preview production build
+npm run lint      # Run oxlint
+```
 
-- Customer CRUD (name, email, phone, address)
-- Customer search and insights
-- Inactive customer detection
+### 4️⃣ Run tests (backend)
 
-### Employee & Membership Management
+```bash
+cd server
+npm test              # All tests
+npm run test:rbac     # Role-based access control tests
+npm run test:authorization  # Authorization tests
+```
 
-- Role-based access control (RBAC)
-- Roles: Owner, Admin, Manager, Inventory Staff, Cashier
-- Granular permissions per role
-- Permission overrides on memberships
-- Employee invitation, role updates, suspension
+---
 
-### Approvals
+## ⚙️ Configuration
 
-- Approval requests for stock adjustments and order status changes
-- Approve/reject/dismiss workflow
-- Owner and admin can review and act on pending approvals
-
-### Business Intelligence & Analytics
-
-- Sales analytics (revenue, order counts, period filtering)
-- Top products and slow-moving products
-- Inventory intelligence and reorder suggestions
-- Customer insights and inactive customer detection
-- Product demand forecasting (daily/monthly granularity)
-- Monthly sales forecasting
-- Forecast history tracking
-- AI-generated recommendations (open, accepted, rejected, dismissed)
-- Anomaly detection with acknowledge/resolve workflow
-- Business intelligence overview dashboard
-
-### Automation & n8n
-
-- Signed webhook ingestion (HMAC-SHA256 verification via `X-Shalora-Signature`)
-- Business event types:
-  - `low_stock_alert`
-  - `new_order`
-  - `payment_recorded`
-  - `approval_requested`
-  - `daily_sales_summary`
-  - `pending_payment_reminder`
-- Event deduplication to prevent duplicate notifications
-- Delivery to n8n webhook URL with signed payloads
-- Pre-built n8n workflows in `automation/workflows/`
-
-### Forecast Scheduling (BullMQ + Redis)
-
-When `REDIS_URL` is configured, the backend starts BullMQ forecast queues:
-
-- Product-demand forecasts: daily at 02:00 UTC
-- Monthly revenue forecasts: first day of each month at 03:00 UTC
-- Forecast accuracy evaluation: daily at 04:00 UTC
-
-Schedules use stable BullMQ scheduler IDs, retry failed jobs up to five times with exponential backoff, and store job outcomes in MongoDB `ForecastJobExecution` records.
-
-Without `REDIS_URL`, the API starts with forecasting schedules disabled and logs a warning; manual forecast endpoints remain available.
-
-### Monitoring Scheduler
-
-- Background monitoring scheduler started on server boot
-- Periodic checks for business conditions (configurable interval)
-
-## API Endpoints
-
-### Authentication (`/api/v1/auth`)
-- `POST /register` — Register a new user and business
-- `POST /login` — Authenticate and receive access/refresh tokens
-- `POST /refresh` — Refresh access token
-- `POST /logout` — Logout
-
-### Health (`/api/v1`)
-- `GET /` — Welcome message
-- `GET /api/v1/health` — Health check
-- `GET /api/v1/business/me` — Verify business access and permissions (auth required)
-
-### AI (`/api/v1/ai`)
-- `POST /chat` — Send a message to the AI assistant (auth required)
-- `GET /activity` — Get recent AI activities (auth + `dashboard.view` permission)
-
-### Agent (`/api/v1/ai`)
-- Agent task creation, listing, and execution endpoints
-
-### Inventory (`/api/v1/inventory`)
-- Product CRUD and low-stock queries (permission-gated)
-
-### Orders (`/api/v1/orders`)
-- Order CRUD and status change requests (permission-gated)
-
-### Customers (`/api/v1/customers`)
-- Customer CRUD and search (permission-gated)
-
-### Employees (`/api/v1/employees`)
-- Employee/membership management (permission-gated)
-
-### Approvals (`/api/v1/approvals`)
-- Approval request CRUD and review actions (permission-gated)
-
-### Automation (`/api/v1/automation`)
-- `POST /webhook` — Signed n8n webhook ingestion (no JWT required)
-- `GET /events` — List automation events
-- `GET /pending-payments` — Find pending payments
-- `POST /daily-summary` — Emit daily sales summary
-- `POST /pending-payments` — Emit pending payment reminder
-
-### Business Intelligence (`/api/v1/intelligence`)
-- `GET /overview` — Business intelligence overview
-- `POST /generate` — Generate full intelligence (recommendations, anomalies, forecast)
-- `GET /sales` — Sales analytics
-- `GET /sales/top-products` — Top products
-- `GET /sales/slow-moving` — Slow-moving products
-- `GET /inventory` — Inventory intelligence
-- `GET /inventory/reorders` — Reorder suggestions
-- `GET /customers` — Customer insights
-- `GET /customers/inactive` — Inactive customers
-- `GET /forecasts/products` — Product demand forecasts
-- `GET /forecasts/product` — Single product forecast
-- `GET /forecasts/monthly` — Monthly sales forecast
-- `GET /forecasts/history` — Forecast history
-- `POST /forecasts/generate` — Generate forecasts
-- `GET /recommendations` — List recommendations
-- `GET /recommendations/summary` — Recommendation summary
-- `POST /recommendations/generate` — Generate recommendations
-- `GET /recommendations/:id` — Get recommendation by ID
-- `POST /recommendations/:id/review` — Review (accept/reject/dismiss) recommendation
-- `GET /anomalies` — List anomalies
-- `POST /anomalies/detect` — Detect anomalies
-- `POST /anomalies/:id/acknowledge` — Acknowledge anomaly
-- `POST /anomalies/:id/resolve` — Resolve anomaly
-
-### Reports (`/api/v1/reports`)
-- Report endpoints (permission-gated)
-
-## Roles & Permissions
-
-Roles: `owner`, `admin`, `manager`, `inventory_staff`, `cashier`
-
-Key permissions include:
-- `dashboard.view`, `inventory.view/create/update/delete/adjust_stock`
-- `customers.view/create/update/delete`
-- `orders.view/create/update_status/cancel`
-- `payments.view/record/refund`
-- `reports.view`
-- `analytics.view`, `forecasts.view`, `customer_insights.view`
-- `recommendations.view/manage`, `anomalies.view/manage`
-- `approvals.view/approve/reject`
-- `employees.view/invite/update_role/suspend/manage_permissions`
-- `settings.view/update`
-
-Owner has all permissions. Admin has all except `employees.manage_permissions`. Manager, inventory_staff, and cashier have scoped permission sets.
-
-## Environment Variables
-
-### Server (`server/.env`)
+### Server environment variables (`server/.env`)
 
 | Variable | Description | Example |
 |---|---|---|
@@ -283,69 +175,66 @@ Owner has all permissions. Admin has all except `employees.manage_permissions`. 
 | `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/shalora` |
 | `GROQ_API_KEY` | Groq API key | `gsk_...` |
 | `GROQ_MODEL` | LLM model | `openai/gpt-oss-20b` |
-| `JWT_ACCESS_SECRET` | Access token signing secret | `...` |
-| `JWT_REFRESH_SECRET` | Refresh token signing secret | `...` |
+| `JWT_ACCESS_SECRET` | Access token secret | `your-secret` |
+| `JWT_REFRESH_SECRET` | Refresh token secret | `your-secret` |
 | `N8N_WEBHOOK_URL` | n8n webhook URL | `https://n8n.example.com/webhook/...` |
-| `N8N_WEBHOOK_SECRET` | n8n webhook HMAC secret | `...` |
-| `AGENT_MAX_STEPS` | Max agent planning steps | `10` |
-| `AGENT_MAX_TOOL_CALLS` | Max agent tool calls | `10` |
-| `AGENT_MAX_DURATION_MS` | Max agent duration (ms) | `30000` |
-| `AGENT_MAX_RETRIES` | Max agent retries | `1` |
-| `MONITORING_INTERVAL_MINUTES` | Monitoring interval | `...` |
-| `PAYMENT_OVERDUE_DAYS` | Days before payment overdue | `7` |
-| `REDIS_URL` | Redis connection for BullMQ | `redis://localhost:6379` |
+| `N8N_WEBHOOK_SECRET` | n8n HMAC secret | `your-secret` |
+| `REDIS_URL` | Redis connection (BullMQ) | `redis://localhost:6379` |
+| `PAYMENT_OVERDUE_DAYS` | Days before overdue | `7` |
 
 Copy `server/.env.example` to `server/.env` and fill in your values.
 
-### Client (`client/.env`)
+---
 
-Configure Vite environment variables as needed (prefixed with `VITE_`).
+## 📡 API Overview
 
-## Getting Started
+| Endpoint | Description |
+|---|---|
+| `GET /api/v1/health` | Health check |
+| `POST /api/v1/auth/register` | Register user & business |
+| `POST /api/v1/auth/login` | Login & get tokens |
+| `GET /api/v1/business/me` | Verify business access |
+| `POST /api/v1/ai/chat` | AI assistant chat |
+| `GET /api/v1/inventory/*` | Inventory management |
+| `POST /api/v1/orders/*` | Order management |
+| `GET /api/v1/customers/*` | Customer management |
+| `GET /api/v1/employees/*` | Employee management |
+| `POST /api/v1/approvals/*` | Approval workflow |
+| `POST /api/v1/automation/webhook` | n8n webhook ingestion |
+| `GET /api/v1/intelligence/*` | Analytics & forecasts |
+| `GET /api/v1/reports/*` | Business reports |
 
-### Prerequisites
+All business routes require authentication. Mutating actions are gated by role-based permissions.
 
-- Node.js (v20+)
-- MongoDB (local or Atlas)
-- Redis (optional, for forecast scheduling)
-- Groq API key
-- n8n instance (optional, for automation webhooks)
+---
 
-### Backend Setup
+## 🔐 Roles & Permissions
 
-```bash
-cd server
-cp .env.example .env
-# Edit .env with your configuration
-npm install
-npm run dev       # Development (tsx watch)
-npm run build     # TypeScript compile
-npm start         # Production (node dist/server.js)
-```
+| Role | Capabilities |
+|---|---|
+| **Owner** | Full access to all permissions |
+| **Admin** | All permissions except employee permission management |
+| **Manager** | Dashboard, inventory, customers, orders, reports, analytics, forecasts, recommendations, anomalies |
+| **Inventory Staff** | Dashboard, inventory (view/create/update/adjust stock) |
+| **Cashier** | Dashboard, customers, orders, payments |
 
-### Backend Tests
+---
 
-```bash
-cd server
-npm test              # Run all tests (RBAC + authorization)
-npm run test:rbac     # Run RBAC tests
-npm run test:authorization  # Run authorization tests (vitest)
-```
+## 🔄 Forecast Scheduling
 
-### Frontend Setup
+When `REDIS_URL` is configured, BullMQ forecast queues run automatically:
 
-```bash
-cd client
-npm install
-npm run dev       # Development (Vite, port 5173)
-npm run build     # Production build
-npm run preview   # Preview production build
-npm run lint      # Run oxlint
-```
+- 📅 **Product-demand forecasts** — Daily at 02:00 UTC
+- 📅 **Monthly revenue forecasts** — 1st of each month at 03:00 UTC
+- 📅 **Forecast accuracy evaluation** — Daily at 04:00 UTC
 
-### n8n Workflows
+Failed jobs retry up to 5 times with exponential backoff. Results are stored in MongoDB `ForecastJobExecution` records.
 
-Import the JSON files from `automation/workflows/` into your n8n instance:
+---
+
+## 🔧 n8n Workflows
+
+Import these files from `automation/workflows/` into your n8n instance:
 
 1. `01-low-stock-alert.json`
 2. `02-new-order-notification.json`
@@ -354,12 +243,22 @@ Import the JSON files from `automation/workflows/` into your n8n instance:
 5. `05-daily-sales-summary.json`
 6. `06-pending-payment-reminder.json`
 
-Configure the `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` in the server `.env` to match your n8n webhook settings.
+Set `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` in your server `.env` to connect.
 
-## Project Status
+---
 
-Phase 1 - Project Initialization
+## 📊 Project Status
 
-## License
+**Phase 1** — Project Initialization ✅
 
-ISC
+---
+
+## 📄 License
+
+ISC License
+
+---
+
+<p align="center">
+  Built with ❤️ for smarter retail operations
+</p>

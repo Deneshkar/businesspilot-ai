@@ -23,7 +23,7 @@ const LoginPage = () => {
 
     try {
       await login({ email, password })
-      navigate('/dashboard', { replace: true })
+      navigate('/', { replace: true })
     } catch (error: unknown) {
       setError(
         'Login failed. Please check your email and password.'

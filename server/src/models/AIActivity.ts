@@ -35,6 +35,54 @@ const aiActivitySchema = new Schema(
       enum: ['success', 'failed', 'pending'],
       required: true,
     },
+
+    requiredPermission: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
+
+    errorCode: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
+
+    taskId: {
+      type: Schema.Types.ObjectId,
+      ref: 'AITask',
+      default: null,
+      index: true,
+    },
+
+    stepId: {
+      type: String,
+      trim: true,
+      maxlength: 40,
+      default: null,
+    },
+
+    capability: {
+      type: String,
+      trim: true,
+      maxlength: 40,
+      default: null,
+    },
+
+    risk: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: null,
+    },
+
+    durationMs: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
   },
   {
     timestamps: true,

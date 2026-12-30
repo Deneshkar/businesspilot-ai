@@ -14,6 +14,10 @@ import {
   RefreshCw,
 } from 'lucide-react'
 
+import { PERMISSIONS } from '../config/permissions'
+import { usePermissions } from '../context/PermissionContext'
+import PermissionGuard from '../components/PermissionGuard'
+import { getApiErrorMessage } from '../services/api'
 import {
   getApprovals,
   approveRequest,
@@ -47,6 +51,7 @@ const riskStyles = {
 }
 
 function ApprovalsPage() {
+  const { hasPermission, hasRole } = usePermissions()
   const [approvals, setApprovals] = useState<Approval[]>([])
   const [filter, setFilter] = useState<ApprovalFilter>('all')
   const [search, setSearch] = useState('')
@@ -65,9 +70,13 @@ function ApprovalsPage() {
 
       const data = await getApprovals()
       setApprovals(data)
-    } catch (err) {
-      console.error('Approval loading error:', err)
-      setError('Unable to load approval requests. Please try again.')
+    } catch (err: unknown) {
+      setError(
+        getApiErrorMessage(
+          err,
+          'Unable to load approval requests. Please try again.'
+        )
+      )
     } finally {
       setLoading(false)
     }
@@ -142,22 +151,9 @@ function ApprovalsPage() {
       // Refresh populated data and current server status.
       await loadApprovals()
     } catch (err: unknown) {
-      console.error('Approval decision error:', err)
-
-      const message =
-        typeof err === 'object' &&
-        err !== null &&
-        'response' in err
-          ? (
-              err as {
-                response?: {
-                  data?: { message?: string }
-                }
-              }
-            ).response?.data?.message
-          : undefined
-
-      setError(message || 'Unable to process this approval request.')
+      setError(
+        getApiErrorMessage(err, 'Unable to process this approval request.')
+      )
     } finally {
       setProcessing(false)
     }
@@ -172,6 +168,13 @@ function ApprovalsPage() {
     type === 'inventory_stock_adjustment'
       ? 'Inventory'
       : 'Order Management'
+
+  const canApprove =
+    hasRole('owner', 'admin') &&
+    hasPermission(PERMISSIONS.APPROVALS_APPROVE)
+  const canReject =
+    hasRole('owner', 'admin') &&
+    hasPermission(PERMISSIONS.APPROVALS_REJECT)
 
   return (
     <div className="space-y-7">
@@ -519,33 +522,50 @@ function ApprovalsPage() {
               )}
 
               {selectedApproval.status === 'pending' ? (
-                <div className="grid grid-cols-2 gap-3 pt-4">
-                  <button
-                    disabled={processing}
-                    onClick={() =>
-                      void handleDecision(selectedApproval, 'reject')
-                    }
-                    className="flex items-center justify-center gap-2 rounded-lg border border-red-500/30 px-4 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
-                  >
-                    <XCircle size={17} />
-                    Reject
-                  </button>
+                canApprove || canReject ? (
+                  <div className="grid grid-cols-2 gap-3 pt-4">
+                    <PermissionGuard
+                      permission={PERMISSIONS.APPROVALS_REJECT}
+                      roles={['owner', 'admin']}
+                    >
+                      <button
+                        disabled={processing}
+                        onClick={() =>
+                          void handleDecision(selectedApproval, 'reject')
+                        }
+                        className="flex items-center justify-center gap-2 rounded-lg border border-red-500/30 px-4 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+                      >
+                        <XCircle size={17} />
+                        Reject
+                      </button>
+                    </PermissionGuard>
 
-                  <button
-                    disabled={processing}
-                    onClick={() =>
-                      void handleDecision(selectedApproval, 'approve')
-                    }
-                    className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    {processing ? (
-                      <RefreshCw size={17} className="animate-spin" />
-                    ) : (
-                      <CheckCircle2 size={17} />
-                    )}
-                    {processing ? 'Processing...' : 'Approve'}
-                  </button>
-                </div>
+                    <PermissionGuard
+                      permission={PERMISSIONS.APPROVALS_APPROVE}
+                      roles={['owner', 'admin']}
+                    >
+                      <button
+                        disabled={processing}
+                        onClick={() =>
+                          void handleDecision(selectedApproval, 'approve')
+                        }
+                        className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {processing ? (
+                          <RefreshCw size={17} className="animate-spin" />
+                        ) : (
+                          <CheckCircle2 size={17} />
+                        )}
+                        {processing ? 'Processing...' : 'Approve'}
+                      </button>
+                    </PermissionGuard>
+                  </div>
+                ) : (
+                  <div className="rounded-lg bg-slate-900 p-3 text-center text-sm text-slate-400">
+                    You have view-only access. Only an Owner or Admin with
+                    approval permissions can approve or reject requests.
+                  </div>
+                )
               ) : (
                 <div className="rounded-lg bg-slate-900 p-3 text-center text-sm text-slate-300">
                   This request has already been reviewed or processed.

@@ -30,6 +30,7 @@ Whether you're a shop owner, manager, or cashier, Shalora AI helps you run your 
 ## ✨ Key Features
 
 ### 🧠 AI Assistant
+
 - Chat with your business using plain language
 - Real-time inventory, order, customer, and sales lookups
 - Multi-step planning and autonomous task execution
@@ -37,32 +38,38 @@ Whether you're a shop owner, manager, or cashier, Shalora AI helps you run your 
 - Approval-based mutations: stock changes and order status updates create pending approvals instead of editing data directly
 
 ### 📦 Inventory Management
+
 - Add, edit, and track products (name, SKU, category, brand, price, quantity)
 - Low-stock detection and smart restock suggestions
 - Stock adjustment requests with approval workflow
 
 ### 🛒 Order Management
+
 - Create and view orders
 - Track payment status (unpaid, partially paid, paid)
 - Order status flow: Pending → Confirmed → Completed
 - Status changes via approval requests
 
 ### 👥 Customer Management
+
 - Customer profiles with name, email, phone, and address
 - Smart customer search
 - Inactive customer identification
 
 ### 👷 Employee & Role Management
+
 - Roles: Owner, Admin, Manager, Inventory Staff, Cashier
 - Granular permissions per role
 - Employee invites, role updates, and suspensions
 
 ### ✅ Approval Workflow
+
 - Stock adjustments and order status changes need approval
 - Approve, reject, or dismiss requests
 - Full audit trail of who approved what and when
 
 ### 📊 Business Intelligence & Analytics
+
 - Sales analytics with period filtering
 - Top-selling and slow-moving products
 - Inventory intelligence and reorder suggestions
@@ -72,6 +79,7 @@ Whether you're a shop owner, manager, or cashier, Shalora AI helps you run your 
 - Anomaly detection with acknowledge/resolve workflow
 
 ### ⚙️ Automation & n8n
+
 - Signed webhook ingestion for n8n workflows
 - Business event types: low-stock alerts, new orders, payments, daily summaries, pending payment reminders
 - Event deduplication to prevent duplicate notifications
@@ -116,6 +124,7 @@ businesspilot-ai/
 ## 🚀 Getting Started
 
 ### Prerequisites
+
 - **Node.js** v20+
 - **MongoDB** (local or Atlas)
 - **Redis** (optional — for forecast scheduling)
@@ -167,20 +176,20 @@ npm run test:authorization  # Authorization tests
 
 ### Server environment variables (`server/.env`)
 
-| Variable | Description | Example |
-|---|---|---|
-| `PORT` | Server port | `5000` |
-| `NODE_ENV` | Environment | `development` |
-| `CLIENT_URL` | Frontend URL for CORS | `http://localhost:5173` |
-| `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/shalora` |
-| `GROQ_API_KEY` | Groq API key | `gsk_...` |
-| `GROQ_MODEL` | LLM model | `openai/gpt-oss-20b` |
-| `JWT_ACCESS_SECRET` | Access token secret | `your-secret` |
-| `JWT_REFRESH_SECRET` | Refresh token secret | `your-secret` |
-| `N8N_WEBHOOK_URL` | n8n webhook URL | `https://n8n.example.com/webhook/...` |
-| `N8N_WEBHOOK_SECRET` | n8n HMAC secret | `your-secret` |
-| `REDIS_URL` | Redis connection (BullMQ) | `redis://localhost:6379` |
-| `PAYMENT_OVERDUE_DAYS` | Days before overdue | `7` |
+| Variable               | Description               | Example                               |
+| ---------------------- | ------------------------- | ------------------------------------- |
+| `PORT`                 | Server port               | `5000`                                |
+| `NODE_ENV`             | Environment               | `development`                         |
+| `CLIENT_URL`           | Frontend URL for CORS     | `http://localhost:5173`               |
+| `MONGODB_URI`          | MongoDB connection string | `mongodb://localhost:27017/shalora`   |
+| `GROQ_API_KEY`         | Groq API key              | `gsk_...`                             |
+| `GROQ_MODEL`           | LLM model                 | `openai/gpt-oss-20b`                  |
+| `JWT_ACCESS_SECRET`    | Access token secret       | `your-secret`                         |
+| `JWT_REFRESH_SECRET`   | Refresh token secret      | `your-secret`                         |
+| `N8N_WEBHOOK_URL`      | n8n webhook URL           | `https://n8n.example.com/webhook/...` |
+| `N8N_WEBHOOK_SECRET`   | n8n HMAC secret           | `your-secret`                         |
+| `REDIS_URL`            | Redis connection (BullMQ) | `redis://localhost:6379`              |
+| `PAYMENT_OVERDUE_DAYS` | Days before overdue       | `7`                                   |
 
 Copy `server/.env.example` to `server/.env` and fill in your values.
 
@@ -188,21 +197,21 @@ Copy `server/.env.example` to `server/.env` and fill in your values.
 
 ## 📡 API Overview
 
-| Endpoint | Description |
-|---|---|
-| `GET /api/v1/health` | Health check |
-| `POST /api/v1/auth/register` | Register user & business |
-| `POST /api/v1/auth/login` | Login & get tokens |
-| `GET /api/v1/business/me` | Verify business access |
-| `POST /api/v1/ai/chat` | AI assistant chat |
-| `GET /api/v1/inventory/*` | Inventory management |
-| `POST /api/v1/orders/*` | Order management |
-| `GET /api/v1/customers/*` | Customer management |
-| `GET /api/v1/employees/*` | Employee management |
-| `POST /api/v1/approvals/*` | Approval workflow |
-| `POST /api/v1/automation/webhook` | n8n webhook ingestion |
-| `GET /api/v1/intelligence/*` | Analytics & forecasts |
-| `GET /api/v1/reports/*` | Business reports |
+| Endpoint                          | Description              |
+| --------------------------------- | ------------------------ |
+| `GET /api/v1/health`              | Health check             |
+| `POST /api/v1/auth/register`      | Register user & business |
+| `POST /api/v1/auth/login`         | Login & get tokens       |
+| `GET /api/v1/business/me`         | Verify business access   |
+| `POST /api/v1/ai/chat`            | AI assistant chat        |
+| `GET /api/v1/inventory/*`         | Inventory management     |
+| `POST /api/v1/orders/*`           | Order management         |
+| `GET /api/v1/customers/*`         | Customer management      |
+| `GET /api/v1/employees/*`         | Employee management      |
+| `POST /api/v1/approvals/*`        | Approval workflow        |
+| `POST /api/v1/automation/webhook` | n8n webhook ingestion    |
+| `GET /api/v1/intelligence/*`      | Analytics & forecasts    |
+| `GET /api/v1/reports/*`           | Business reports         |
 
 All business routes require authentication. Mutating actions are gated by role-based permissions.
 
@@ -210,13 +219,13 @@ All business routes require authentication. Mutating actions are gated by role-b
 
 ## 🔐 Roles & Permissions
 
-| Role | Capabilities |
-|---|---|
-| **Owner** | Full access to all permissions |
-| **Admin** | All permissions except employee permission management |
-| **Manager** | Dashboard, inventory, customers, orders, reports, analytics, forecasts, recommendations, anomalies |
-| **Inventory Staff** | Dashboard, inventory (view/create/update/adjust stock) |
-| **Cashier** | Dashboard, customers, orders, payments |
+| Role                | Capabilities                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| **Owner**           | Full access to all permissions                                                                     |
+| **Admin**           | All permissions except employee permission management                                              |
+| **Manager**         | Dashboard, inventory, customers, orders, reports, analytics, forecasts, recommendations, anomalies |
+| **Inventory Staff** | Dashboard, inventory (view/create/update/adjust stock)                                             |
+| **Cashier**         | Dashboard, customers, orders, payments                                                             |
 
 ---
 
@@ -244,14 +253,6 @@ Import these files from `automation/workflows/` into your n8n instance:
 6. `06-pending-payment-reminder.json`
 
 Set `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` in your server `.env` to connect.
-
----
-
-## 📊 Project Status
-
-**Phase 1** — Project Initialization ✅
-
----
 
 ## 📄 License
 

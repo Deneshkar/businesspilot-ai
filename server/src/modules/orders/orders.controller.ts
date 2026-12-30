@@ -22,7 +22,8 @@ export const create = async (
 
     const order = await orderService.createOrder(
       req.businessId!,
-      input
+      input,
+      req.userId
     )
 
     return res.status(201).json({
@@ -100,7 +101,8 @@ export const updateStatus = async (
     const order = await orderService.updateOrderStatus(
       req.businessId!,
       orderId,
-      input.status
+      input.status,
+      req.userId
     )
 
     if (!order) {
@@ -123,11 +125,79 @@ export const updateStatus = async (
       })
     }
 
+    if (error instanceof Error) {
+      if (error.message === 'Order not found') {
+        return res.status(404).json({
+          success: false,
+          message: error.message,
+        })
+      }
+
+      if (error.message.startsWith('Invalid order status transition')) {
+        return res.status(400).json({
+          success: false,
+          message: error.message,
+        })
+      }
+
+      if (
+        error.message.startsWith(
+          'Orders with recorded payments cannot be cancelled'
+        )
+      ) {
+        return res.status(409).json({
+          success: false,
+          message: error.message,
+        })
+      }
+    }
+
     console.error('Update order status error:', error)
 
     return res.status(500).json({
       success: false,
       message: 'Unable to update order status',
+    })
+  }
+}
+
+export const listPayments = async (
+  req: BusinessRequest,
+  res: Response
+) => {
+  try {
+    const orderId = String(req.params.id)
+
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order ID',
+      })
+    }
+
+    const order = await orderService.getOrderPayments(
+      req.businessId!,
+      orderId
+    )
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found',
+      })
+    }
+
+    return res.status(200).json({
+      success: true,
+      count: order.payments.length,
+      data: order,
+    })
+  } catch (error) {
+    console.error('Get order payments error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve payment information',
     })
   }
 }
@@ -169,6 +239,13 @@ export const recordPayment = async (
     }
 
     if (error instanceof Error) {
+      if (error.message.includes('Duplicate payment')) {
+        return res.status(409).json({
+          success: false,
+          message: error.message,
+        })
+      }
+
       if (
         error.message.includes('Payment exceeds') ||
         error.message.includes('Order not found')

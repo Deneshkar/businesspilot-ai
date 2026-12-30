@@ -19,6 +19,12 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 
+import { usePermissions } from '../context/PermissionContext'
+import {
+  PERMISSIONS,
+  type Permission,
+} from '../config/permissions'
+import { getApiErrorMessage } from '../services/api'
 import { sendAIMessage } from '../services/aiService'
 
 type ChatMessage = {
@@ -27,30 +33,40 @@ type ChatMessage = {
   content: string
 }
 
-const suggestions = [
+const suggestions: Array<{
+  title: string
+  description: string
+  icon: typeof Package
+  prompt: string
+  permission: Permission
+}> = [
   {
     title: 'Check low stock',
     description: 'Find products that need restocking.',
     icon: Package,
     prompt: 'Show me all products with low stock.',
+    permission: PERMISSIONS.INVENTORY_VIEW,
   },
   {
     title: 'Sales overview',
     description: 'Understand your business sales.',
     icon: TrendingUp,
     prompt: 'Show me my business sales overview.',
+    permission: PERMISSIONS.REPORTS_VIEW,
   },
   {
     title: 'Manage orders',
     description: 'Review recent customer orders.',
     icon: ShoppingCart,
     prompt: 'Show me the latest customer orders.',
+    permission: PERMISSIONS.ORDERS_VIEW,
   },
   {
     title: 'Business report',
     description: 'Get a business performance report.',
     icon: BarChart3,
     prompt: 'Generate a business performance report.',
+    permission: PERMISSIONS.REPORTS_VIEW,
   },
 ]
 
@@ -167,10 +183,15 @@ const MarkdownContent = ({ content }: { content: string }) => (
 )
 
 function AssistantPage() {
+  const { hasPermission } = usePermissions()
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const visibleSuggestions = suggestions.filter((suggestion) =>
+    hasPermission(suggestion.permission)
+  )
 
   const handleSend = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault()
@@ -201,13 +222,11 @@ function AssistantPage() {
 
       setMessages((previous) => [...previous, assistantMessage])
     } catch (err: unknown) {
-      const apiError = err as {
-        response?: { data?: { message?: string } }
-      }
-
       setError(
-        apiError.response?.data?.message ||
-        'Unable to contact Shalora AI. Please try again.'
+        getApiErrorMessage(
+          err,
+          'Unable to contact Shalora AI. Please try again.'
+        )
       )
     } finally {
       setLoading(false)
@@ -265,7 +284,7 @@ function AssistantPage() {
             AI assistant connected
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Shalora AI is ready to process your business questions.
+            AI tool access is limited by your role and permissions.
           </p>
         </div>
       </div>
@@ -311,35 +330,37 @@ function AssistantPage() {
               </h2>
 
               <p className="mt-3 max-w-lg text-sm leading-6 text-slate-400">
-                Ask questions about inventory, customers, orders and business performance.
+                Ask questions about the business data your role is permitted to access.
               </p>
 
-              <div className="mt-10 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
-                {suggestions.map((suggestion) => {
-                  const Icon = suggestion.icon
+              {visibleSuggestions.length > 0 && (
+                <div className="mt-10 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+                  {visibleSuggestions.map((suggestion) => {
+                    const Icon = suggestion.icon
 
-                  return (
-                    <button
-                      key={suggestion.title}
-                      onClick={() => handleSuggestion(suggestion.prompt)}
-                      className="group flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-violet-500/50 hover:bg-slate-900"
-                    >
-                      <div className="rounded-lg bg-violet-500/10 p-2">
-                        <Icon size={20} className="text-violet-400" />
-                      </div>
+                    return (
+                      <button
+                        key={suggestion.title}
+                        onClick={() => handleSuggestion(suggestion.prompt)}
+                        className="group flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-violet-500/50 hover:bg-slate-900"
+                      >
+                        <div className="rounded-lg bg-violet-500/10 p-2">
+                          <Icon size={20} className="text-violet-400" />
+                        </div>
 
-                      <div>
-                        <p className="text-sm font-semibold text-white group-hover:text-violet-300">
-                          {suggestion.title}
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">
-                          {suggestion.description}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
+                        <div>
+                          <p className="text-sm font-semibold text-white group-hover:text-violet-300">
+                            {suggestion.title}
+                          </p>
+                          <p className="mt-1 text-xs leading-5 text-slate-400">
+                            {suggestion.description}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           ) : (
             messages.map((chatMessage) => (

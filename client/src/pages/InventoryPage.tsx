@@ -14,6 +14,10 @@ import {
   X,
 } from 'lucide-react'
 
+import { PERMISSIONS } from '../config/permissions'
+import { usePermissions } from '../context/PermissionContext'
+import PermissionGuard from '../components/PermissionGuard'
+import { getApiErrorMessage } from '../services/api'
 import {
   getProducts,
   createProduct,
@@ -39,6 +43,7 @@ const emptyForm: CreateProductData = {
 }
 
 function InventoryPage() {
+  const { hasPermission } = usePermissions()
   const [products, setProducts] = useState<Product[]>([])
   const [search, setSearch] = useState('')
   const [stockFilter, setStockFilter] = useState<StockFilter>('all')
@@ -53,6 +58,7 @@ function InventoryPage() {
 
   const [stockProduct, setStockProduct] = useState<Product | null>(null)
   const [stockQuantity, setStockQuantity] = useState(0)
+  const [stockReason, setStockReason] = useState('Manual stock adjustment')
 
   const [archiveProduct, setArchiveProduct] = useState<Product | null>(null)
 
@@ -63,9 +69,7 @@ function InventoryPage() {
       const data = await getProducts()
       setProducts(data)
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to load inventory.'
-      setError(message)
+      setError(getApiErrorMessage(err, 'Unable to load inventory.'))
     } finally {
       setLoading(false)
     }
@@ -185,9 +189,7 @@ function InventoryPage() {
       setForm(emptyForm)
       await loadProducts()
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to save product.'
-      setError(message)
+      setError(getApiErrorMessage(err, 'Unable to save product.'))
     } finally {
       setSaving(false)
     }
@@ -202,15 +204,17 @@ function InventoryPage() {
       setSaving(true)
       setError('')
 
-      await updateProductStock(stockProduct._id, stockQuantity)
+      await updateProductStock(
+        stockProduct._id,
+        stockQuantity,
+        stockReason.trim() || 'Manual stock adjustment'
+      )
 
       setStockProduct(null)
       showMessage('Stock quantity updated successfully.')
       await loadProducts()
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to update stock.'
-      )
+      setError(getApiErrorMessage(err, 'Unable to update stock.'))
     } finally {
       setSaving(false)
     }
@@ -229,9 +233,7 @@ function InventoryPage() {
       showMessage('Product archived successfully.')
       await loadProducts()
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to archive product.'
-      )
+      setError(getApiErrorMessage(err, 'Unable to archive product.'))
     } finally {
       setSaving(false)
     }
@@ -268,6 +270,11 @@ function InventoryPage() {
     },
   ]
 
+  const canManageInventory =
+    hasPermission(PERMISSIONS.INVENTORY_UPDATE) ||
+    hasPermission(PERMISSIONS.INVENTORY_ADJUST_STOCK) ||
+    hasPermission(PERMISSIONS.INVENTORY_DELETE)
+
   return (
     <div className="space-y-7">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -290,13 +297,15 @@ function InventoryPage() {
             Refresh
           </button>
 
-          <button
-            onClick={openAddForm}
-            className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
-          >
-            <Plus size={18} />
-            Add Product
-          </button>
+          <PermissionGuard permission={PERMISSIONS.INVENTORY_CREATE}>
+            <button
+              onClick={openAddForm}
+              className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+            >
+              <Plus size={18} />
+              Add Product
+            </button>
+          </PermissionGuard>
         </div>
       </section>
 
@@ -450,32 +459,57 @@ function InventoryPage() {
                         </td>
 
                         <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <button
-                              title="Edit product"
-                              onClick={() => openEditForm(product)}
-                              className="text-slate-400 hover:text-violet-400"
-                            >
-                              <Pencil size={17} />
-                            </button>
-                            <button
-                              title="Update stock"
-                              onClick={() => {
-                                setStockProduct(product)
-                                setStockQuantity(product.quantity)
-                              }}
-                              className="text-slate-400 hover:text-emerald-400"
-                            >
-                              <Boxes size={17} />
-                            </button>
-                            <button
-                              title="Archive product"
-                              onClick={() => setArchiveProduct(product)}
-                              className="text-slate-400 hover:text-red-400"
-                            >
-                              <Trash2 size={17} />
-                            </button>
-                          </div>
+                          {canManageInventory ? (
+                            <div className="flex items-center gap-3">
+                              <PermissionGuard
+                                permission={PERMISSIONS.INVENTORY_UPDATE}
+                              >
+                                <button
+                                  title="Edit product"
+                                  onClick={() => openEditForm(product)}
+                                  className="text-slate-400 hover:text-violet-400"
+                                >
+                                  <Pencil size={17} />
+                                </button>
+                              </PermissionGuard>
+
+                              <PermissionGuard
+                                permission={
+                                  PERMISSIONS.INVENTORY_ADJUST_STOCK
+                                }
+                              >
+                                <button
+                                  title="Update stock"
+                                  onClick={() => {
+                                    setStockProduct(product)
+                                    setStockQuantity(product.quantity)
+                                    setStockReason(
+                                      'Manual stock adjustment'
+                                    )
+                                  }}
+                                  className="text-slate-400 hover:text-emerald-400"
+                                >
+                                  <Boxes size={17} />
+                                </button>
+                              </PermissionGuard>
+
+                              <PermissionGuard
+                                permission={PERMISSIONS.INVENTORY_DELETE}
+                              >
+                                <button
+                                  title="Archive product"
+                                  onClick={() => setArchiveProduct(product)}
+                                  className="text-slate-400 hover:text-red-400"
+                                >
+                                  <Trash2 size={17} />
+                                </button>
+                              </PermissionGuard>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-500">
+                              View only
+                            </span>
+                          )}
                         </td>
                       </tr>
                     )
@@ -623,6 +657,21 @@ function InventoryPage() {
                 onChange={(event) =>
                   setStockQuantity(Number(event.target.value))
                 }
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-violet-500"
+              />
+            </label>
+
+            <label className="mt-4 block text-sm text-slate-300">
+              Reason
+              <input
+                type="text"
+                required
+                maxLength={200}
+                value={stockReason}
+                onChange={(event) =>
+                  setStockReason(event.target.value)
+                }
+                placeholder="e.g. Stocktake, damaged goods, received supplier order"
                 className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-violet-500"
               />
             </label>

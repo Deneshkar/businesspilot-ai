@@ -50,9 +50,13 @@ export const updateProduct = async (
 
 export const updateProductStock = async (
   id: string,
-  quantity: number
+  quantity: number,
+  reason: string
 ): Promise<Product> => {
-  const response = await api.patch(`/inventory/${id}/stock`, { quantity })
+  const response = await api.patch(`/inventory/${id}/stock`, {
+    quantity,
+    reason,
+  })
   return response.data.data
 }
 

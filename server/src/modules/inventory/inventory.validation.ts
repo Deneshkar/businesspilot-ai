@@ -1,4 +1,3 @@
-
 import { z } from 'zod'
 
 export const createProductSchema = z.object({
@@ -22,6 +21,8 @@ export const updateProductSchema = createProductSchema
 
 export const updateStockSchema = z.object({
   quantity: z.number().int().min(0),
+  reason: z.string().trim().min(1).max(200),
+  recordedBy: z.string().regex(/^[a-f\d]{24}$/i).optional(),
 })
 
 export type CreateProductInput = z.infer<typeof createProductSchema>

@@ -1,11 +1,18 @@
-
 import type { Response, NextFunction } from 'express'
 import type { AuthRequest } from './auth.middleware'
 import Membership from '../models/Membership'
+import {
+  ROLES,
+  type Permission,
+  type Role,
+} from '../config/permissions'
+import { resolvePermissions } from '../utils/permissions'
 
 export interface BusinessRequest extends AuthRequest {
   businessId?: string
-  businessRole?: string
+  membershipId?: string
+  businessRole?: Role
+  businessPermissions?: Permission[]
 }
 
 export const requireBusinessAccess = async (
@@ -33,8 +40,22 @@ export const requireBusinessAccess = async (
       })
     }
 
+    const role = membership.role as Role
+
+    if (!(ROLES as readonly string[]).includes(role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Unsupported business membership role',
+      })
+    }
+
     req.businessId = membership.businessId.toString()
-    req.businessRole = membership.role
+    req.membershipId = membership._id.toString()
+    req.businessRole = role
+    req.businessPermissions = resolvePermissions(
+      role,
+      membership.permissionOverrides
+    )
 
     next()
   } catch (error) {

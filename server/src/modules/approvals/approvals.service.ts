@@ -1,8 +1,22 @@
 
 import mongoose from 'mongoose'
 import Approval from '../../models/Approval'
+import Membership from '../../models/Membership'
 import Product from '../../models/Product'
 import Order from '../../models/Order'
+import StockMovement from '../../models/StockMovement'
+import {
+  PERMISSIONS,
+  type Permission,
+  type Role,
+} from '../../config/permissions'
+import {
+  isApprovalReviewerRole,
+  resolvePermissions,
+} from '../../utils/permissions'
+import { ForbiddenError } from '../../utils/errors'
+import { emitApprovalEvent } from '../automation/automation.service'
+import { syncTaskAfterApproval } from '../ai/agent/approvalSync'
 
 type ApprovalType =
   | 'inventory_stock_adjustment'
@@ -17,6 +31,48 @@ interface CreateApprovalInput {
 }
 
 const EXPIRY_HOURS = 24
+
+const assertApprovalReviewer = async (
+  businessId: string,
+  reviewerId: string,
+  requiredPermission: Permission
+) => {
+  if (
+    !mongoose.isValidObjectId(businessId) ||
+    !mongoose.isValidObjectId(reviewerId)
+  ) {
+    throw new ForbiddenError('Invalid business or reviewer identity')
+  }
+
+  const membership = await Membership.findOne({
+    userId: reviewerId,
+    businessId,
+    status: 'active',
+  })
+
+  if (!membership) {
+    throw new ForbiddenError('Active business membership required')
+  }
+
+  const role = membership.role as Role
+
+  if (!isApprovalReviewerRole(role)) {
+    throw new ForbiddenError(
+      'Only business owners and admins can review approval requests'
+    )
+  }
+
+  const permissions = resolvePermissions(
+    role,
+    membership.permissionOverrides
+  )
+
+  if (!permissions.includes(requiredPermission)) {
+    throw new ForbiddenError(
+      'You do not have permission to review approval requests'
+    )
+  }
+}
 
 const validatePayload = (
   type: ApprovalType,
@@ -86,7 +142,7 @@ export const createApprovalRequest = async (
     Date.now() + EXPIRY_HOURS * 60 * 60 * 1000
   )
 
-  return Approval.create({
+  const approval = await Approval.create({
     businessId,
     requestedBy,
     type: input.type,
@@ -96,6 +152,19 @@ export const createApprovalRequest = async (
     payload: input.payload,
     expiresAt,
   })
+
+  try {
+    await emitApprovalEvent(businessId, {
+      _id: approval._id,
+      type: approval.type,
+      title: approval.title,
+      risk: approval.risk,
+    })
+  } catch (eventError) {
+    console.error('Approval automation event error:', eventError)
+  }
+
+  return approval
 }
 
 export const getApprovalRequests = async (
@@ -130,6 +199,12 @@ export const rejectApprovalRequest = async (
     throw new Error('Invalid approval ID')
   }
 
+  await assertApprovalReviewer(
+    businessId,
+    reviewerId,
+    PERMISSIONS.APPROVALS_REJECT
+  )
+
   const approval = await Approval.findOneAndUpdate(
     {
       _id: approvalId,
@@ -153,6 +228,8 @@ export const rejectApprovalRequest = async (
     )
   }
 
+  await syncTaskAfterApproval(approval, 'rejected')
+
   return approval
 }
 
@@ -164,6 +241,12 @@ export const approveAndExecuteRequest = async (
   if (!mongoose.isValidObjectId(approvalId)) {
     throw new Error('Invalid approval ID')
   }
+
+  await assertApprovalReviewer(
+    businessId,
+    reviewerId,
+    PERMISSIONS.APPROVALS_APPROVE
+  )
 
   // Atomically claim the request. Only one reviewer can claim it.
   const approval = await Approval.findOneAndUpdate(
@@ -250,6 +333,25 @@ export const approveAndExecuteRequest = async (
           )
         }
 
+        await StockMovement.create(
+          [
+            {
+              businessId,
+              productId: product._id,
+              productName: product.name,
+              sku: product.sku,
+              type: 'adjustment',
+              quantity: Math.abs(adjustment),
+              previousQuantity: product.quantity - adjustment,
+              newQuantity: product.quantity,
+              reason: 'approval_stock_adjustment',
+              recordedBy: reviewerId,
+              notes: `Approved stock adjustment (${adjustment > 0 ? '+' : ''}${adjustment})`,
+            },
+          ],
+          { session }
+        )
+
         claimedApproval.executionResult =
           `Stock adjustment executed successfully. ` +
           `New quantity: ${product.quantity}`
@@ -279,6 +381,17 @@ order.status = targetStatus as
   | 'completed'
   | 'cancelled'
 
+order.statusHistory.push({
+  status: targetStatus as
+    | 'pending'
+    | 'confirmed'
+    | 'completed'
+    | 'cancelled',
+  changedBy: reviewerId,
+  changedAt: new Date(),
+  note: 'Approved via approval request',
+})
+
 await order.save({ session })
 
         claimedApproval.executionResult =
@@ -293,6 +406,16 @@ await order.save({ session })
 
       await claimedApproval.save({ session })
     })
+
+    try {
+      await syncTaskAfterApproval(
+        claimedApproval,
+        'approved',
+        claimedApproval.executionResult ?? undefined
+      )
+    } catch (syncError) {
+      console.error('AI task approval sync error:', syncError)
+    }
 
     return claimedApproval
   } catch (error) {
@@ -314,6 +437,25 @@ await order.save({ session })
         },
       }
     )
+
+    try {
+      await syncTaskAfterApproval(
+        {
+          _id: approval._id,
+          businessId: approval.businessId,
+          payload: approval.payload,
+          status: 'failed',
+          title: approval.title,
+          executionResult: message,
+          requestedBy: approval.requestedBy,
+          reviewedBy: approval.reviewedBy,
+        },
+        'failed',
+        message
+      )
+    } catch (syncError) {
+      console.error('AI task approval sync error:', syncError)
+    }
 
     throw error
   } finally {

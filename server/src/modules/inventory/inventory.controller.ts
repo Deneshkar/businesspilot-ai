@@ -22,7 +22,8 @@ export const create = async (
 
     const product = await inventoryService.createProduct(
       req.businessId!,
-      input
+      input,
+      req.userId
     )
 
     return res.status(201).json({
@@ -160,7 +161,9 @@ export const stock = async (
     const product = await inventoryService.updateStock(
       req.businessId!,
       productId,
-      input.quantity
+      input.quantity,
+      input.reason,
+      input.recordedBy ?? req.userId
     )
 
     if (!product) {
@@ -229,6 +232,63 @@ export const remove = async (
     return res.status(500).json({
       success: false,
       message: 'Unable to archive product',
+    })
+  }
+}
+
+export const movements = async (
+  req: BusinessRequest,
+  res: Response
+) => {
+  try {
+    const productId = String(req.params.id)
+
+    if (!mongoose.isValidObjectId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid product ID',
+      })
+    }
+
+    const history = await inventoryService.getStockMovements(
+      req.businessId!,
+      productId
+    )
+
+    return res.status(200).json({
+      success: true,
+      count: history.length,
+      data: history,
+    })
+  } catch (error) {
+    console.error('Get stock movements error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve stock movement history',
+    })
+  }
+}
+
+export const audit = async (
+  req: BusinessRequest,
+  res: Response
+) => {
+  try {
+    const result = await inventoryService.auditInventory(
+      req.businessId!
+    )
+
+    return res.status(200).json({
+      success: true,
+      data: result,
+    })
+  } catch (error) {
+    console.error('Inventory audit error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to run inventory audit',
     })
   }
 }

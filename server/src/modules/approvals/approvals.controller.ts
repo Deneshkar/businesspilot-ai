@@ -10,6 +10,8 @@ import {
 } from './approvals.service'
 
 import { createApprovalSchema } from './approvals.validation'
+import { ForbiddenError } from '../../utils/errors'
+import { resumeTask } from '../ai/execution/execution.service'
 
 export const createApproval = async (
   req: BusinessRequest,
@@ -85,12 +87,30 @@ export const approveApproval = async (
       req.userId!
     )
 
+    const payload = (approval.payload ?? {}) as Record<string, unknown>
+
+    if (typeof payload.taskId === 'string') {
+      try {
+        await resumeTask(payload.taskId, req.businessId!)
+      } catch (resumeError) {
+        // The task may already be complete or awaiting another approval.
+        console.error('AI task auto-resume skipped:', resumeError)
+      }
+    }
+
     return res.status(200).json({
       success: true,
       message: 'Approval processed and operation executed successfully',
       data: approval,
     })
   } catch (error) {
+    if (error instanceof ForbiddenError) {
+      return res.status(403).json({
+        success: false,
+        message: error.message,
+      })
+    }
+
     console.error('Approve approval error:', error)
 
     return res.status(400).json({
@@ -119,6 +139,13 @@ export const rejectApproval = async (
       data: approval,
     })
   } catch (error) {
+    if (error instanceof ForbiddenError) {
+      return res.status(403).json({
+        success: false,
+        message: error.message,
+      })
+    }
+
     console.error('Reject approval error:', error)
 
     return res.status(400).json({

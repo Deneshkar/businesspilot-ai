@@ -24,6 +24,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 
+import { getApiErrorMessage } from '../services/api'
 import {
   getAnalyticsReport,
   type AnalyticsReport,
@@ -51,9 +52,10 @@ function ReportsPage() {
 
       const data = await getAnalyticsReport(period)
       setReport(data)
-    } catch (err) {
-      console.error('Reports loading error:', err)
-      setError('Unable to load analytics. Please try again.')
+    } catch (err: unknown) {
+      setError(
+        getApiErrorMessage(err, 'Unable to load analytics. Please try again.')
+      )
     } finally {
       setLoading(false)
     }

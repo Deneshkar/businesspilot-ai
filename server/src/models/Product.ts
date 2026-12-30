@@ -59,6 +59,12 @@ const productSchema = new Schema(
       type: Boolean,
       default: true,
     },
+    stockHistory: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'StockMovement',
+      },
+    ],
   },
   {
     timestamps: true,

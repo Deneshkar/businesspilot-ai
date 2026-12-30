@@ -1,35 +1,31 @@
-
 import { NavLink } from 'react-router-dom'
+import { X, Zap } from 'lucide-react'
+
 import {
-  LayoutDashboard,
-  Bot,
-  Package,
-  ClipboardCheck,
-  ShoppingCart,
-  Users,
-  BarChart3,
-  Settings,
-  Zap,
-  X,
-} from 'lucide-react'
+  primaryNavigation,
+  settingsNavigation,
+} from '../../config/navigation'
+import { usePermissions } from '../../context/PermissionContext'
 
 interface SidebarProps {
   isOpen: boolean
   onClose: () => void
 }
 
-const navigation = [
-  { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'AI Assistant', path: '/assistant', icon: Bot },
-  { name: 'Inventory', path: '/inventory', icon: Package },
-  { name: 'Approvals', path: '/approvals', icon: ClipboardCheck },
-  { name: 'Orders', path: '/orders', icon: ShoppingCart },
-  { name: 'Customers', path: '/customers', icon: Users },
-  { name: 'Reports', path: '/reports', icon: BarChart3 },
-  { name: 'Settings', path: '/settings', icon: Settings },
-]
-
 function Sidebar({ isOpen, onClose }: SidebarProps) {
+  const { hasPermission } = usePermissions()
+
+  const navigation = primaryNavigation.filter(
+    (item) =>
+      !item.permission || hasPermission(item.permission)
+  )
+
+  const canViewSettings =
+    !settingsNavigation.permission ||
+    hasPermission(settingsNavigation.permission)
+
+  const SettingsIcon = settingsNavigation.icon
+
   return (
     <>
       {isOpen && (
@@ -93,14 +89,16 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
         </div>
 
         <div className="border-t border-slate-800 p-4">
-          <NavLink
-            to="/settings"
-            onClick={onClose}
-            className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
-          >
-            <Settings size={19} />
-            Settings
-          </NavLink>
+          {canViewSettings && (
+            <NavLink
+              to={settingsNavigation.path}
+              onClick={onClose}
+              className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              <SettingsIcon size={19} />
+              {settingsNavigation.name}
+            </NavLink>
+          )}
 
           <div className="mt-4 rounded-xl bg-slate-900 p-3">
             <p className="text-sm font-semibold text-white">

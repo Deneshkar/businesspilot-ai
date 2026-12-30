@@ -1,5 +1,11 @@
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react'
 import {
   ShoppingCart,
   Search,
@@ -28,10 +34,15 @@ import {
 
 import { getCustomers, type Customer } from '../services/customerService'
 import { getProducts, type Product } from '../services/inventoryService'
+import { PERMISSIONS } from '../config/permissions'
+import { usePermissions } from '../context/PermissionContext'
+import PermissionGuard from '../components/PermissionGuard'
+import { getApiErrorMessage } from '../services/api'
 
 type OrderFilter = 'all' | OrderStatus
 
 function OrdersPage() {
+  const { hasPermission } = usePermissions()
   const [orders, setOrders] = useState<Order[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [products, setProducts] = useState<Product[]>([])
@@ -58,33 +69,36 @@ function OrdersPage() {
     useState<PaymentMethod>('cash')
   const [paymentReference, setPaymentReference] = useState('')
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
 
       const [orderData, customerData, productData] = await Promise.all([
         getOrders(),
-        getCustomers(),
-        getProducts(),
+        hasPermission(PERMISSIONS.CUSTOMERS_VIEW)
+          ? getCustomers()
+          : Promise.resolve<Customer[]>([]),
+        hasPermission(PERMISSIONS.INVENTORY_VIEW)
+          ? getProducts()
+          : Promise.resolve<Product[]>([]),
       ])
 
       setOrders(orderData)
       setCustomers(customerData)
       setProducts(productData)
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to load order information.'
+        getApiErrorMessage(err, 'Unable to load order information.')
       )
     } finally {
       setLoading(false)
     }
-  }
+  }, [hasPermission])
 
   useEffect(() => {
     void loadData()
-  }, [])
+  }, [loadData])
 
   const filteredOrders = useMemo(() => {
     const query = search.toLowerCase().trim()
@@ -184,10 +198,12 @@ function OrdersPage() {
 
       showMessage('Order created successfully.')
       await loadData()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to create order. Please check product stock.'
+        getApiErrorMessage(
+          err,
+          'Unable to create order. Please check product stock.'
+        )
       )
     } finally {
       setSaving(false)
@@ -206,10 +222,9 @@ function OrdersPage() {
       setSelectedOrder(null)
       showMessage('Order status updated successfully.')
       await loadData()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to update order status.'
+        getApiErrorMessage(err, 'Unable to update order status.')
       )
     } finally {
       setSaving(false)
@@ -258,10 +273,9 @@ function OrdersPage() {
 
       showMessage('Payment recorded successfully.')
       await loadData()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to record payment.'
+        getApiErrorMessage(err, 'Unable to record payment.')
       )
     } finally {
       setSaving(false)
@@ -316,6 +330,11 @@ function OrdersPage() {
     ? Math.max(0, selectedOrder.totalAmount - selectedAmountPaid)
     : 0
 
+  const canViewCustomers = hasPermission(PERMISSIONS.CUSTOMERS_VIEW)
+  const canViewProducts = hasPermission(PERMISSIONS.INVENTORY_VIEW)
+  const canUpdateStatus = hasPermission(PERMISSIONS.ORDERS_UPDATE_STATUS)
+  const canCancelOrder = hasPermission(PERMISSIONS.ORDERS_CANCEL)
+
   return (
     <div className="space-y-7">
       {/* Header */}
@@ -339,16 +358,18 @@ function OrdersPage() {
             Refresh
           </button>
 
-          <button
-            onClick={() => {
-              setError('')
-              setShowForm(true)
-            }}
-            className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
-          >
-            <Plus size={18} />
-            Create Order
-          </button>
+          <PermissionGuard permission={PERMISSIONS.ORDERS_CREATE}>
+            <button
+              onClick={() => {
+                setError('')
+                setShowForm(true)
+              }}
+              className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+            >
+              <Plus size={18} />
+              Create Order
+            </button>
+          </PermissionGuard>
         </div>
       </section>
 
@@ -582,13 +603,26 @@ function OrdersPage() {
               </button>
             </div>
 
+            {(!canViewCustomers || !canViewProducts) && (
+              <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-300">
+                You do not have permission to view the{' '}
+                {!canViewCustomers && !canViewProducts
+                  ? 'customer and product'
+                  : !canViewCustomers
+                    ? 'customer'
+                    : 'product'}{' '}
+                lists needed to create an order.
+              </p>
+            )}
+
             <label className="block">
               <span className="mb-2 block text-sm text-slate-300">Select Customer</span>
               <select
                 required
+                disabled={!canViewCustomers}
                 value={customerId}
                 onChange={(event) => setCustomerId(event.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="">Choose a customer</option>
                 {customers.map((customer) => (
@@ -603,9 +637,10 @@ function OrdersPage() {
               <span className="mb-2 block text-sm text-slate-300">Select Product</span>
               <select
                 required
+                disabled={!canViewProducts}
                 value={productId}
                 onChange={(event) => setProductId(event.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white"
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="">Choose a product</option>
                 {products.filter((product) => product.isActive).map((product) => (
@@ -774,50 +809,53 @@ function OrdersPage() {
               </div>
 
               {/* Payment History */}
-              <div className="border-t border-slate-800 pt-4">
-                <div className="flex items-center gap-2">
-                  <History size={17} className="text-violet-400" />
-                  <h3 className="text-sm font-semibold text-white">Payment History</h3>
-                </div>
-
-                {!selectedOrder.payments?.length ? (
-                  <p className="mt-3 text-sm text-slate-500">
-                    No payments recorded yet.
-                  </p>
-                ) : (
-                  <div className="mt-3 space-y-3">
-                    {selectedOrder.payments.map((payment) => (
-                      <div
-                        key={payment._id}
-                        className="rounded-lg border border-slate-800 bg-slate-900/70 p-3"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-semibold text-emerald-400">
-                            {formatPrice(payment.amount)}
-                          </span>
-                          <span className="text-xs capitalize text-slate-400">
-                            {payment.method.replace('_', ' ')}
-                          </span>
-                        </div>
-                        <p className="mt-2 text-xs text-slate-500">
-                          {formatDateTime(payment.paidAt)}
-                        </p>
-                        {payment.reference && (
-                          <p className="mt-1 text-xs text-slate-400">
-                            Reference: {payment.reference}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+              <PermissionGuard permission={PERMISSIONS.PAYMENTS_VIEW}>
+                <div className="border-t border-slate-800 pt-4">
+                  <div className="flex items-center gap-2">
+                    <History size={17} className="text-violet-400" />
+                    <h3 className="text-sm font-semibold text-white">Payment History</h3>
                   </div>
-                )}
-              </div>
+
+                  {!selectedOrder.payments?.length ? (
+                    <p className="mt-3 text-sm text-slate-500">
+                      No payments recorded yet.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      {selectedOrder.payments.map((payment) => (
+                        <div
+                          key={payment._id}
+                          className="rounded-lg border border-slate-800 bg-slate-900/70 p-3"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="font-semibold text-emerald-400">
+                              {formatPrice(payment.amount)}
+                            </span>
+                            <span className="text-xs capitalize text-slate-400">
+                              {payment.method.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-xs text-slate-500">
+                            {formatDateTime(payment.paidAt)}
+                          </p>
+                          {payment.reference && (
+                            <p className="mt-1 text-xs text-slate-400">
+                              Reference: {payment.reference}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </PermissionGuard>
 
               {/* Record Payment */}
-              {selectedOrder.paymentStatus !== 'paid' &&
-                selectedOrder.paymentStatus !== 'refunded' &&
-                selectedOrder.status !== 'cancelled' && (
-                  <div className="border-t border-slate-800 pt-4">
+              <PermissionGuard permission={PERMISSIONS.PAYMENTS_RECORD}>
+                {selectedOrder.paymentStatus !== 'paid' &&
+                  selectedOrder.paymentStatus !== 'refunded' &&
+                  selectedOrder.status !== 'cancelled' && (
+                    <div className="border-t border-slate-800 pt-4">
                     {!showPaymentForm ? (
                       <button
                         onClick={() => {
@@ -919,6 +957,7 @@ function OrdersPage() {
                     )}
                   </div>
                 )}
+              </PermissionGuard>
 
               <div className="border-t border-slate-800 pt-4">
                 <p className="text-xs text-slate-500">Current Status</p>
@@ -938,41 +977,59 @@ function OrdersPage() {
 
               {selectedOrder.status !== 'completed' &&
                 selectedOrder.status !== 'cancelled' && (
-                  <div className="border-t border-slate-800 pt-4">
-                    <p className="mb-3 text-sm font-medium text-white">
-                      Update order status
-                    </p>
+                  canUpdateStatus || canCancelOrder ? (
+                    <div className="border-t border-slate-800 pt-4">
+                      <p className="mb-3 text-sm font-medium text-white">
+                        Update order status
+                      </p>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      {selectedOrder.status === 'pending' && (
-                        <button
-                          disabled={saving}
-                          onClick={() => void handleStatusUpdate('confirmed')}
-                          className="rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                        >
-                          Confirm Order
-                        </button>
-                      )}
+                      <div className="grid grid-cols-2 gap-3">
+                        {selectedOrder.status === 'pending' && (
+                          <PermissionGuard
+                            permission={PERMISSIONS.ORDERS_UPDATE_STATUS}
+                          >
+                            <button
+                              disabled={saving}
+                              onClick={() => void handleStatusUpdate('confirmed')}
+                              className="rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                            >
+                              Confirm Order
+                            </button>
+                          </PermissionGuard>
+                        )}
 
-                      {selectedOrder.status === 'confirmed' && (
-                        <button
-                          disabled={saving}
-                          onClick={() => void handleStatusUpdate('completed')}
-                          className="rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                        >
-                          Complete Order
-                        </button>
-                      )}
+                        {selectedOrder.status === 'confirmed' && (
+                          <PermissionGuard
+                            permission={PERMISSIONS.ORDERS_UPDATE_STATUS}
+                          >
+                            <button
+                              disabled={saving}
+                              onClick={() => void handleStatusUpdate('completed')}
+                              className="rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              Complete Order
+                            </button>
+                          </PermissionGuard>
+                        )}
 
-                      <button
-                        disabled={saving}
-                        onClick={() => void handleStatusUpdate('cancelled')}
-                        className="col-span-2 rounded-lg border border-red-500/30 px-3 py-3 text-sm font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-                      >
-                        Cancel Order
-                      </button>
+                        <PermissionGuard permission={PERMISSIONS.ORDERS_CANCEL}>
+                          <button
+                            disabled={saving}
+                            onClick={() => void handleStatusUpdate('cancelled')}
+                            className="col-span-2 rounded-lg border border-red-500/30 px-3 py-3 text-sm font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                          >
+                            Cancel Order
+                          </button>
+                        </PermissionGuard>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="border-t border-slate-800 pt-4">
+                      <p className="text-sm text-slate-500">
+                        You have view-only access to this order's status.
+                      </p>
+                    </div>
+                  )
                 )}
             </div>
           </div>

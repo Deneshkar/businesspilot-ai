@@ -113,6 +113,30 @@ const orderSchema = new Schema(
       enum: ['unpaid', 'partially_paid', 'paid', 'refunded'],
       default: 'unpaid',
     },
+    statusHistory: {
+      type: [
+        {
+          status: {
+            type: String,
+            enum: ['pending', 'confirmed', 'completed', 'cancelled'],
+            required: true,
+          },
+          changedBy: {
+            type: Schema.Types.ObjectId,
+            ref: 'User',
+          },
+          changedAt: {
+            type: Date,
+            default: Date.now,
+          },
+          note: {
+            type: String,
+            trim: true,
+          },
+        },
+      ],
+      default: [],
+    },
     notes: {
       type: String,
       trim: true,
@@ -128,6 +152,7 @@ orderSchema.index(
 )
 
 orderSchema.index({ businessId: 1, createdAt: -1 })
+orderSchema.index({ businessId: 1, 'payments.paidAt': 1 })
 
 export type OrderDocument = InferSchemaType<typeof orderSchema>
 

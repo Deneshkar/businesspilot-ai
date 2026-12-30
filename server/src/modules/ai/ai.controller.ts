@@ -3,6 +3,7 @@ import type { Response } from 'express'
 import { ZodError } from 'zod'
 
 import type { BusinessRequest } from '../../middleware/business.middleware'
+import { AppError } from '../../utils/errors'
 import { aiMessageSchema } from './ai.validation'
 import { generateAIResponse } from './ai.service'
 import { getRecentAIActivities } from './aiActivity.service'
@@ -32,6 +33,13 @@ export const chat = async (
         success: false,
         message: 'Invalid message',
         errors: error.issues,
+      })
+    }
+
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
       })
     }
 

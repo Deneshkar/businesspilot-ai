@@ -1,4 +1,3 @@
-
 import mongoose from 'mongoose'
 
 import Order from '../../models/Order'
@@ -303,6 +302,175 @@ export const getAnalyticsReport = async (
       totalUnitsInStock: inventory.totalUnitsInStock,
       lowStockCount: inventory.lowStockCount,
       outOfStockCount: inventory.outOfStockCount,
+    },
+  }
+}
+
+// FINANCIAL RECONCILIATION
+
+export interface DateRangeFilter {
+  from?: Date
+  to?: Date
+}
+
+export const getFinancialReconciliation = async (
+  businessId: string,
+  range?: DateRangeFilter
+) => {
+  const businessObjectId = new mongoose.Types.ObjectId(businessId)
+
+  const createdAtFilter: Record<string, Date> = {}
+  if (range?.from) createdAtFilter.$gte = range.from
+  if (range?.to) createdAtFilter.$lte = range.to
+
+  const hasDateFilter = Object.keys(createdAtFilter).length > 0
+
+  const scopeFilter: Record<string, unknown> = {
+    businessId: businessObjectId,
+    ...(hasDateFilter ? { createdAt: createdAtFilter } : {}),
+  }
+
+  const [
+    allOrders,
+    paidOrders,
+    unpaidOrders,
+    paymentSummary,
+  ] = await Promise.all([
+
+    // All orders with details
+    Order.find(scopeFilter)
+      .populate('customerId', 'name')
+      .populate('items.productId', 'name sellingPrice')
+      .sort({ createdAt: -1 }),
+
+    // Paid orders
+    Order.find({
+      ...scopeFilter,
+      status: { $ne: 'cancelled' },
+      amountPaid: { $gt: 0 },
+    }),
+
+    // Unpaid orders (no payments)
+    Order.find({
+      ...scopeFilter,
+      status: { $ne: 'cancelled' },
+      amountPaid: 0,
+    }),
+
+    // Payment summary
+    Order.aggregate([
+      {
+        $match: {
+          ...scopeFilter,
+          status: { $ne: 'cancelled' },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalOrders: { $sum: 1 },
+          totalRevenue: { $sum: '$amountPaid' },
+          recordedPaymentsTotal: {
+            $sum: { $sum: '$payments.amount' },
+          },
+          totalPaidOrders: {
+            $sum: { $cond: [{ $gt: ['$amountPaid', 0] }, 1, 0] },
+          },
+          totalUnpaidOrders: {
+            $sum: { $cond: [{ $eq: ['$amountPaid', 0] }, 1, 0] },
+          },
+        },
+      },
+    ]),
+  ])
+
+  // Calculate outstanding balances
+  const outstandingBalances = allOrders.map((order) => ({
+    orderNumber: order.orderNumber,
+    totalAmount: order.totalAmount,
+    amountPaid: order.amountPaid,
+    outstandingBalance: order.totalAmount - order.amountPaid,
+    status: order.status,
+    customer: (order.customerId as unknown as { name?: string })?.name,
+  }))
+
+  // Calculate unpaid and partially paid balances
+  const unpaidAndPartiallyPaid = allOrders
+    .filter(
+      (order) =>
+        order.status !== 'cancelled' &&
+        (order.paymentStatus === 'unpaid' ||
+          order.paymentStatus === 'partially_paid')
+    )
+    .map((order) => ({
+      orderNumber: order.orderNumber,
+      totalAmount: order.totalAmount,
+      amountPaid: order.amountPaid,
+      outstandingBalance: order.totalAmount - order.amountPaid,
+      paymentStatus: order.paymentStatus,
+      customer: (order.customerId as unknown as { name?: string })?.name,
+    }))
+
+  return {
+    reconciliation: {
+      totalOrders: paymentSummary[0]?.totalOrders || 0,
+      totalRevenue: paymentSummary[0]?.totalRevenue || 0,
+      recordedPaymentsTotal: paymentSummary[0]?.recordedPaymentsTotal || 0,
+      totalPaidOrders: paymentSummary[0]?.totalPaidOrders || 0,
+      totalUnpaidOrders: paymentSummary[0]?.totalUnpaidOrders || 0,
+      outstandingBalances,
+      unpaidAndPartiallyPaid,
+    },
+    summary: {
+      totalOrders: allOrders.length,
+      totalRevenue: paidOrders.reduce(
+        (sum, order) => sum + order.amountPaid,
+        0
+      ),
+      totalOutstanding:
+        allOrders.reduce(
+          (sum, order) => sum + order.totalAmount - order.amountPaid,
+          0
+        ),
+    },
+  }
+}
+
+// INVENTORY VALUATION
+
+export const getInventoryValuation = async (businessId: string) => {
+  const businessObjectId = new mongoose.Types.ObjectId(businessId)
+
+  const products = await Product.find({
+    businessId: businessObjectId,
+    isActive: true,
+  }).select('name sku quantity purchasePrice sellingPrice lowStockThreshold')
+
+  const totalValue = products.reduce(
+    (sum, product) => sum + product.quantity * product.purchasePrice,
+    0
+  )
+
+  const lowStockItems = products.filter(
+    (product) => product.quantity <= product.lowStockThreshold
+  )
+
+  return {
+    inventoryValuation: {
+      totalProducts: products.length,
+      totalUnitsInStock: products.reduce(
+        (sum, product) => sum + product.quantity,
+        0
+      ),
+      totalValue: totalValue,
+      valueBasedOn: 'purchasePrice',
+      lowStockItems: lowStockItems.map((product) => ({
+        name: product.name,
+        sku: product.sku,
+        quantity: product.quantity,
+        lowStockThreshold: product.lowStockThreshold,
+        currentValue: product.quantity * product.purchasePrice,
+      })),
     },
   }
 }

@@ -15,6 +15,9 @@ import {
   RefreshCw,
 } from 'lucide-react'
 
+import { PERMISSIONS } from '../config/permissions'
+import PermissionGuard from '../components/PermissionGuard'
+import { getApiErrorMessage } from '../services/api'
 import {
   getCustomers,
   createCustomer,
@@ -58,10 +61,9 @@ function CustomersPage() {
 
       const data = await getCustomers()
       setCustomers(data)
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to load customers. Please try again.'
+        getApiErrorMessage(err, 'Unable to load customers. Please try again.')
       )
     } finally {
       setLoading(false)
@@ -139,10 +141,12 @@ function CustomersPage() {
       setForm(emptyForm)
 
       await loadCustomers()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to save customer. Please check the information.'
+        getApiErrorMessage(
+          err,
+          'Unable to save customer. Please check the information.'
+        )
       )
     } finally {
       setSaving(false)
@@ -162,10 +166,9 @@ function CustomersPage() {
       showMessage('Customer archived successfully.')
 
       await loadCustomers()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message ||
-        'Unable to archive customer.'
+        getApiErrorMessage(err, 'Unable to archive customer.')
       )
     } finally {
       setSaving(false)
@@ -227,13 +230,15 @@ function CustomersPage() {
             Refresh
           </button>
 
-          <button
-            onClick={openAddForm}
-            className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
-          >
-            <UserPlus size={18} />
-            Add Customer
-          </button>
+          <PermissionGuard permission={PERMISSIONS.CUSTOMERS_CREATE}>
+            <button
+              onClick={openAddForm}
+              className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+            >
+              <UserPlus size={18} />
+              Add Customer
+            </button>
+          </PermissionGuard>
         </div>
       </section>
 
@@ -381,21 +386,29 @@ function CustomersPage() {
                             <Eye size={18} />
                           </button>
 
-                          <button
-                            onClick={() => openEditForm(customer)}
-                            title="Edit customer"
-                            className="text-slate-400 hover:text-blue-400"
+                          <PermissionGuard
+                            permission={PERMISSIONS.CUSTOMERS_UPDATE}
                           >
-                            <Pencil size={18} />
-                          </button>
+                            <button
+                              onClick={() => openEditForm(customer)}
+                              title="Edit customer"
+                              className="text-slate-400 hover:text-blue-400"
+                            >
+                              <Pencil size={18} />
+                            </button>
+                          </PermissionGuard>
 
-                          <button
-                            onClick={() => setArchiveCustomer(customer)}
-                            title="Archive customer"
-                            className="text-slate-400 hover:text-red-400"
+                          <PermissionGuard
+                            permission={PERMISSIONS.CUSTOMERS_DELETE}
                           >
-                            <Trash2 size={18} />
-                          </button>
+                            <button
+                              onClick={() => setArchiveCustomer(customer)}
+                              title="Archive customer"
+                              className="text-slate-400 hover:text-red-400"
+                            >
+                              <Trash2 size={18} />
+                            </button>
+                          </PermissionGuard>
                         </div>
                       </td>
                     </tr>

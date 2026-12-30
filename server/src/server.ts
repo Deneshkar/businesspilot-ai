@@ -3,6 +3,8 @@ import 'dotenv/config'
 
 import app from './app'
 import { connectDatabase } from './config/database'
+import { startMonitoringScheduler } from './modules/ai/monitoring/monitoring.scheduler'
+import { startForecastScheduler } from './modules/business-intelligence/forecasting/forecast.scheduler'
 
 const PORT = Number(process.env.PORT) || 5000
 
@@ -10,6 +12,8 @@ const startServer = async (): Promise<void> => {
   try {
     // Connect to MongoDB before accepting API requests
     await connectDatabase()
+    startMonitoringScheduler()
+    await startForecastScheduler()
 
     app.listen(PORT, () => {
       console.log('====================================')

@@ -15,7 +15,11 @@ import customerRoutes from './modules/customers/customers.routes'
 import orderRoutes from './modules/orders/orders.routes'
 import reportsRoutes from './modules/reports/reports.routes'
 import aiRoutes from './modules/ai/ai.routes'
+import agentRoutes from './modules/ai/agent/agent.routes'
 import approvalRoutes from './modules/approvals/approvals.routes'
+import employeeRoutes from './modules/employees/employees.routes'
+import automationRoutes from './modules/automation/automation.routes'
+import intelligenceRoutes from './modules/business-intelligence/intelligence.routes'
 
 const app = express()
 
@@ -29,8 +33,14 @@ app.use(
   })
 )
 
-// Parse JSON requests
-app.use(express.json())
+// Parse JSON requests and retain the raw body for webhook signature checks
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      ;(req as unknown as { rawBody?: Buffer }).rawBody = buf
+    },
+  })
+)
 
 // HTTP request logging
 app.use(morgan('dev'))
@@ -69,6 +79,7 @@ app.get(
         userId: req.userId,
         businessId: req.businessId,
         role: req.businessRole,
+        permissions: req.businessPermissions ?? [],
       },
     })
   }
@@ -78,6 +89,10 @@ app.use('/api/v1/customers', customerRoutes)
 app.use('/api/v1/orders', orderRoutes)
 app.use('/api/v1/reports', reportsRoutes)
 app.use('/api/v1/ai', aiRoutes)
+app.use('/api/v1/ai', agentRoutes)
 app.use('/api/v1/approvals', approvalRoutes)
+app.use('/api/v1/employees', employeeRoutes)
+app.use('/api/v1/automation', automationRoutes)
+app.use('/api/v1/intelligence', intelligenceRoutes)
 
 export default app

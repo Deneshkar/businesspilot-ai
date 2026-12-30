@@ -9,9 +9,12 @@ import {
   UserRound,
   Settings,
   LogOut,
+  RefreshCw,
 } from 'lucide-react'
 
+import { PERMISSIONS, ROLE_LABELS } from '../../config/permissions'
 import { useAuth } from '../../context/AuthContext'
+import { usePermissions } from '../../context/PermissionContext'
 
 interface HeaderProps {
   onMenuClick: () => void
@@ -19,9 +22,18 @@ interface HeaderProps {
 
 function Header({ onMenuClick }: HeaderProps) {
   const { user, logout } = useAuth()
+  const {
+    role,
+    refreshing,
+    hasPermission,
+    refreshPermissions,
+  } = usePermissions()
   const navigate = useNavigate()
 
   const [profileOpen, setProfileOpen] = useState(false)
+
+  const roleLabel = role ? ROLE_LABELS[role] : 'Business Member'
+  const canViewSettings = hasPermission(PERMISSIONS.SETTINGS_VIEW)
 
   const handleLogout = () => {
     logout()
@@ -91,7 +103,7 @@ function Header({ onMenuClick }: HeaderProps) {
                 {user?.name || 'Administrator'}
               </p>
               <p className="text-xs text-slate-400">
-                Business Owner
+                {roleLabel}
               </p>
             </div>
 
@@ -127,15 +139,32 @@ function Header({ onMenuClick }: HeaderProps) {
                   My Profile
                 </button>
 
+                {canViewSettings && (
+                  <button
+                    onClick={() => {
+                      setProfileOpen(false)
+                      navigate('/settings')
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                  >
+                    <Settings size={17} />
+                    Settings
+                  </button>
+                )}
+
                 <button
                   onClick={() => {
                     setProfileOpen(false)
-                    navigate('/settings')
+                    void refreshPermissions()
                   }}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                  disabled={refreshing}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Settings size={17} />
-                  Settings
+                  <RefreshCw
+                    size={17}
+                    className={refreshing ? 'animate-spin' : ''}
+                  />
+                  {refreshing ? 'Refreshing...' : 'Refresh permissions'}
                 </button>
 
                 <div className="my-2 border-t border-slate-800" />

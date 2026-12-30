@@ -18,6 +18,9 @@ import {
   Clock3,
 } from 'lucide-react'
 
+import { PERMISSIONS } from '../config/permissions'
+import PermissionGuard from '../components/PermissionGuard'
+import { getApiErrorMessage } from '../services/api'
 import {
   getDashboardData,
   type DashboardData,
@@ -69,9 +72,10 @@ function DashboardPage() {
 
       const data = await getDashboardData()
       setDashboard(data)
-    } catch (err) {
-      console.error('Dashboard loading error:', err)
-      setError('Unable to load dashboard data. Please try again.')
+    } catch (err: unknown) {
+      setError(
+        getApiErrorMessage(err, 'Unable to load dashboard data. Please try again.')
+      )
     } finally {
       setLoading(false)
     }
@@ -88,9 +92,10 @@ function DashboardPage() {
 
       const data = await getRecentAIActivities(5)
       setActivities(data)
-    } catch (error) {
-      console.error('AI activity loading error:', error)
-      setActivityError('Unable to load AI activity.')
+    } catch (error: unknown) {
+      setActivityError(
+        getApiErrorMessage(error, 'Unable to load AI activity.')
+      )
     } finally {
       setActivityLoading(false)
     }
@@ -152,13 +157,20 @@ function DashboardPage() {
           </p>
         </div>
 
-        <Link
-          to="/inventory"
-          className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700"
+        <PermissionGuard
+          allPermissions={[
+            PERMISSIONS.INVENTORY_VIEW,
+            PERMISSIONS.INVENTORY_CREATE,
+          ]}
         >
-          <Plus size={18} />
-          Add New Product
-        </Link>
+          <Link
+            to="/inventory"
+            className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700"
+          >
+            <Plus size={18} />
+            Add New Product
+          </Link>
+        </PermissionGuard>
       </section>
 
       {/* Loading and Error */}
@@ -456,13 +468,15 @@ function DashboardPage() {
                 </div>
               )}
 
-              <Link
-                to="/orders"
-                className="mt-4 flex items-center justify-center gap-2 border-t border-slate-800 pt-4 text-sm text-violet-400 hover:text-violet-300"
-              >
-                View all orders
-                <ArrowUpRight size={16} />
-              </Link>
+              <PermissionGuard permission={PERMISSIONS.ORDERS_VIEW}>
+                <Link
+                  to="/orders"
+                  className="mt-4 flex items-center justify-center gap-2 border-t border-slate-800 pt-4 text-sm text-violet-400 hover:text-violet-300"
+                >
+                  View all orders
+                  <ArrowUpRight size={16} />
+                </Link>
+              </PermissionGuard>
             </div>
 
             {/* Inventory Alerts */}
@@ -518,13 +532,15 @@ function DashboardPage() {
                 </div>
               )}
 
-              <Link
-                to="/inventory"
-                className="mt-4 flex items-center justify-center gap-2 border-t border-slate-800 pt-4 text-sm text-violet-400 hover:text-violet-300"
-              >
-                Manage inventory
-                <ArrowUpRight size={16} />
-              </Link>
+              <PermissionGuard permission={PERMISSIONS.INVENTORY_VIEW}>
+                <Link
+                  to="/inventory"
+                  className="mt-4 flex items-center justify-center gap-2 border-t border-slate-800 pt-4 text-sm text-violet-400 hover:text-violet-300"
+                >
+                  Manage inventory
+                  <ArrowUpRight size={16} />
+                </Link>
+              </PermissionGuard>
             </div>
           </section>
         </>

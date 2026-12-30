@@ -1,5 +1,19 @@
 
 import api from './api'
+import type { Permission, Role } from '../config/permissions'
+
+export interface BusinessAccess {
+  userId: string
+  businessId: string
+  role: Role
+  permissions: Permission[]
+}
+
+interface BusinessAccessResponse {
+  success: boolean
+  message: string
+  data: BusinessAccess
+}
 
 export interface RegisterData {
   name: string
@@ -42,6 +56,11 @@ export const loginUser = async (data: LoginData) => {
     accessToken
   )
 
+  return response.data.data
+}
+
+export const getBusinessAccess = async () => {
+  const response = await api.get<BusinessAccessResponse>('/business/me')
   return response.data.data
 }
 
